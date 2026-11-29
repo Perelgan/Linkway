@@ -330,7 +330,8 @@ public partial class MainWindow
             await LoadCabinetWalletAsync();
             return;
         }
-        SetCabinetStatus("Платёж создан. Завершите оплату в браузере и нажмите «Проверить платёж».");
+        CabinetPaymentsSection.IsExpanded = true;
+        SetCabinetStatus("Платёж создан. Завершите оплату в браузере; кнопка «Проверить платёж» находится в «Последних платежах».");
         await LoadCabinetWalletAsync();
     });
 

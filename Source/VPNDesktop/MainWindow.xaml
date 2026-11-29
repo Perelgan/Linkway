@@ -341,10 +341,15 @@
                             <Expander x:Name="AccountSubscriptionsSection" Style="{StaticResource SettingsSection}" Header="Подписки аккаунта"
                                 Tag="Тарифы и подключение" IsExpanded="True" Expanded="PageSectionChanged" Collapsed="PageSectionChanged">
                                 <StackPanel>
+                                    <WrapPanel Margin="0,0,0,6">
+                                        <Button x:Name="SyncCabinetButton" Content="Обновить подписки"
+                                            Click="RefreshCabinet" Margin="0,0,6,6" IsEnabled="False"/>
+                                        <Button x:Name="CabinetUsePlanButton" Content="Выбрать тариф" Click="UseCabinetPlan" Margin="0,0,0,6"
+                                            ToolTip="Использовать выделенную подписку для подключения" AutomationProperties.Name="Выбрать тариф для подключения"/>
+                                    </WrapPanel>
+                                    <TextBlock x:Name="CabinetConnectionChoice" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,0,0,12"/>
                                     <TextBlock x:Name="CabinetSubscriptionsNote" Text="Войдите в аккаунт, чтобы загрузить свои подписки."
-                                        TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,0,0,16"/>
-                                    <Button x:Name="SyncCabinetButton" Content="Обновить подписки"
-                                        Click="RefreshCabinet" Margin="0,0,0,12" HorizontalAlignment="Left" IsEnabled="False"/>
+                                        TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,0,0,12"/>
                                     <ListBox x:Name="CabinetPlansList" Style="{StaticResource DarkList}" MaxHeight="330"
                                         ItemContainerStyle="{StaticResource ChoiceItem}" SelectionChanged="CabinetPlanChanged"
                                         AutomationProperties.Name="Подписки аккаунта">
@@ -357,9 +362,7 @@
                                             </DataTemplate>
                                         </ListBox.ItemTemplate>
                                     </ListBox>
-                                    <TextBlock x:Name="CabinetConnectionChoice" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,12,0,6"/>
-                                    <WrapPanel>
-                                        <Button x:Name="CabinetUsePlanButton" Content="Выбрать для подключения" Click="UseCabinetPlan" Margin="0,0,6,6"/>
+                                    <WrapPanel Margin="0,12,0,0">
                                         <Button x:Name="CabinetRenewButton" Content="Продлить…" Click="RenewCabinetPlan" Margin="0,0,6,6"/>
                                         <Button x:Name="CabinetAutopayButton" Content="Автопродление…" Click="ChangeCabinetAutopay" Margin="0,0,6,6"/>
                                         <Button x:Name="CabinetPauseButton" Content="Приостановить" Click="PauseCabinetPlan" Margin="0,0,6,6"/>
@@ -396,13 +399,16 @@
                                         TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,12,0,12"/>
                                     <Button x:Name="CabinetLastPaymentButton" Content="Открыть созданный платёж" Click="OpenLastCabinetPayment"
                                         Visibility="Collapsed" HorizontalAlignment="Left" Margin="0,0,0,12"/>
-                                    <TextBlock Text="Последние платежи" Style="{StaticResource Label}"/>
-                                    <ComboBox x:Name="CabinetPendingPayments" DisplayMemberPath="Label" SelectionChanged="CabinetPendingPaymentChanged"
-                                        AutomationProperties.Name="Последние платежи" Margin="0,0,0,8"/>
-                                    <WrapPanel>
-                                        <Button x:Name="CabinetOpenPaymentButton" Content="Открыть оплату" Click="OpenCabinetPayment" Margin="0,0,6,6"/>
-                                        <Button x:Name="CabinetCheckPaymentButton" Content="Проверить платёж" Click="CheckCabinetPayment" Margin="0,0,6,6"/>
-                                    </WrapPanel>
+                                    <Expander x:Name="CabinetPaymentsSection" Header="Последние платежи" IsExpanded="False">
+                                        <StackPanel Margin="0,12,0,0">
+                                            <ComboBox x:Name="CabinetPendingPayments" DisplayMemberPath="Label" SelectionChanged="CabinetPendingPaymentChanged"
+                                                AutomationProperties.Name="Последние платежи" Margin="0,0,0,8"/>
+                                            <WrapPanel>
+                                                <Button x:Name="CabinetOpenPaymentButton" Content="Открыть оплату" Click="OpenCabinetPayment" Margin="0,0,6,6"/>
+                                                <Button x:Name="CabinetCheckPaymentButton" Content="Проверить платёж" Click="CheckCabinetPayment" Margin="0,0,6,6"/>
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Expander>
                                     <Expander Header="Последние 20 операций" Margin="0,12,0,0">
                                         <ItemsControl x:Name="CabinetTransactions">
                                             <ItemsControl.ItemTemplate>
