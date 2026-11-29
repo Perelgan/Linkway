@@ -8,15 +8,18 @@ using System.Text.Json;
 
 namespace VPNDesktop;
 
-internal sealed record CabinetSession(string Site, string Account, string RefreshToken)
+internal sealed record CabinetSession(string Site, string Account, string RefreshToken,
+    long? SelectedPlanId = null, string? PendingOperation = null, string? LastPaymentUrl = null)
 {
     private static readonly string FilePath = Path.Combine(ProfileStore.DirectoryPath, "cabinet.bin");
 
-    public static CabinetSession? Load()
+    public static CabinetSession? Load() => Load(FilePath);
+
+    internal static CabinetSession? Load(string path)
     {
-        if (!File.Exists(FilePath))
+        if (!File.Exists(path))
             return null;
-        byte[] clear = ProtectedData.Unprotect(File.ReadAllBytes(FilePath), null, DataProtectionScope.CurrentUser);
+        byte[] clear = ProtectedData.Unprotect(File.ReadAllBytes(path), null, DataProtectionScope.CurrentUser);
         try
         {
             var saved = JsonSerializer.Deserialize<CabinetSession>(clear);
@@ -26,13 +29,15 @@ internal sealed record CabinetSession(string Site, string Account, string Refres
         finally { CryptographicOperations.ZeroMemory(clear); }
     }
 
-    public void Save()
+    public void Save() => Save(FilePath);
+
+    internal void Save(string path)
     {
         byte[] clear = JsonSerializer.SerializeToUtf8Bytes(this);
         try
         {
-            File.WriteAllBytes(FilePath + ".new", ProtectedData.Protect(clear, null, DataProtectionScope.CurrentUser));
-            File.Move(FilePath + ".new", FilePath, true);
+            File.WriteAllBytes(path + ".new", ProtectedData.Protect(clear, null, DataProtectionScope.CurrentUser));
+            File.Move(path + ".new", path, true);
         }
         finally { CryptographicOperations.ZeroMemory(clear); }
     }
@@ -40,14 +45,16 @@ internal sealed record CabinetSession(string Site, string Account, string Refres
     public static void Delete() => File.Delete(FilePath);
 }
 
-internal sealed class CabinetApi
+internal sealed partial class CabinetApi
 {
     public static Uri Site { get; } = new("https://cabinet.iodtechnologies.store/");
-    private static readonly HttpClient Http = new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+    private static readonly HttpClient SharedHttp = new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
     {
         Timeout = TimeSpan.FromSeconds(20),
         MaxResponseContentBufferSize = 2 * 1024 * 1024
     };
+    private readonly HttpClient http;
+    internal CabinetApi(HttpClient? client = null) => http = client ?? SharedHttp;
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
@@ -57,14 +64,26 @@ internal sealed class CabinetApi
     public sealed record Tokens(string AccessToken, string RefreshToken, User? User);
     public sealed record TelegramChallenge(string Token, string BotUsername, int ExpiresIn);
     public sealed record Plan(long Id, string? Status, string? TariffName, string? SubscriptionUrl,
-        DateTimeOffset? EndDate, bool? IsActive, bool IsExpired, bool IsLimited, bool IsDailyPaused)
+        DateTimeOffset? EndDate, bool? IsActive, bool IsExpired, bool IsLimited, bool IsDailyPaused,
+        long? TariffId = null, decimal TrafficLimitGb = 0, decimal TrafficUsedGb = 0, int DeviceLimit = 0,
+        bool IsDaily = false, bool AutopayEnabled = false, int AutopayDaysBefore = 3,
+        bool RequiresTariffSelection = false, bool IsTrial = false, long? DailyPriceKopeks = null)
     {
         public string? DisplayName => string.IsNullOrWhiteSpace(TariffName) ? null : TariffName.Trim();
 
-        public bool CanConnect => Id > 0 && !IsExpired && !IsLimited && !IsDailyPaused && (IsActive
-            ?? (Status is "active" or "trial" && (EndDate is null || EndDate > DateTimeOffset.UtcNow)));
+        public bool CanConnect => Id > 0 && !IsExpired && !IsLimited && !IsDailyPaused
+            && Status is not ("disabled" or "expired" or "limited" or "pending")
+            && (EndDate is null || EndDate > DateTimeOffset.UtcNow)
+            && (IsActive ?? Status is "active" or "trial");
+
+        public string Title => $"{DisplayName ?? "Подписка"} · №{Id}";
+        public string StateLabel => IsDailyPaused ? "На паузе" : IsExpired || Status == "expired" ? "Истекла"
+            : IsLimited || Status == "limited" ? "Лимит трафика" : CanConnect ? "Активна"
+            : Status == "disabled" ? "Отключена" : "Недоступна";
+        public string Summary => $"{StateLabel} · " + (EndDate is { } end ? $"до {end.LocalDateTime:dd.MM.yyyy}" : "без даты окончания")
+            + $"\nТрафик: {TrafficUsedGb:0.##} / {(TrafficLimitGb == 0 ? "∞" : TrafficLimitGb.ToString("0.##"))} ГБ · устройств: {DeviceLimit}";
     }
-    private sealed record PlanList(Plan[] Subscriptions);
+    public sealed record PlanList(Plan[] Subscriptions, bool MultiTariffEnabled = false);
     private sealed record SinglePlan(Plan? Subscription);
     private sealed record ConnectionLink(string? SubscriptionUrl);
 
@@ -116,15 +135,18 @@ internal sealed class CabinetApi
     }
 
     public async Task<Plan[]> GetPlansAsync(string accessToken, CancellationToken ct)
+        => (await GetPlanListAsync(accessToken, ct)).Subscriptions;
+
+    public async Task<PlanList> GetPlanListAsync(string accessToken, CancellationToken ct)
     {
         using var response = await SendAsync(HttpMethod.Get, "subscriptions", null, accessToken, ct);
         if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed)
         {
             var legacy = await ReadAsync<SinglePlan>(HttpMethod.Get, "subscription", null, accessToken, ct);
-            return legacy.Subscription is { } plan ? [plan] : [];
+            return new(legacy.Subscription is { } plan ? [plan] : []);
         }
-        return Read<PlanList>(response).Subscriptions
-            ?? throw new IOException("Кабинет не вернул список подписок.");
+        var result = Read<PlanList>(response);
+        return result.Subscriptions is not null ? result : throw new IOException("Кабинет не вернул список подписок.");
     }
 
     public async Task<string?> GetConnectionLinkAsync(long id, string accessToken, CancellationToken ct)
@@ -132,6 +154,17 @@ internal sealed class CabinetApi
         string route = FormattableString.Invariant($"subscription/connection-link?subscription_id={id}");
         var link = await ReadAsync<ConnectionLink>(HttpMethod.Get, route, null, accessToken, ct);
         return link.SubscriptionUrl;
+    }
+
+    public async Task<Plan> GetPlanAsync(long id, string token, CancellationToken ct)
+    {
+        using var response = await SendAsync(HttpMethod.Get, $"subscriptions/{id.ToString(System.Globalization.CultureInfo.InvariantCulture)}", null, token, ct);
+        Plan? plan;
+        if (response.StatusCode is HttpStatusCode.NotFound or HttpStatusCode.MethodNotAllowed)
+            plan = (await ReadAsync<SinglePlan>(HttpMethod.Get, ForPlan("subscription", id), null, token, ct)).Subscription;
+        else
+            plan = Read<Plan>(response);
+        return plan?.Id == id ? plan : throw new IOException("Кабинет вернул данные другой подписки. Операция отменена.");
     }
 
     private async Task<T> ReadAsync<T>(HttpMethod method, string route, object? body, string? bearer, CancellationToken ct)
@@ -147,7 +180,7 @@ internal sealed class CabinetApi
         request.Headers.Accept.ParseAdd("application/json");
         if (bearer is not null)
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", bearer);
-        if (method == HttpMethod.Post)
+        if (method != HttpMethod.Get && method != HttpMethod.Head)
         {
             string csrf = Convert.ToHexString(RandomNumberGenerator.GetBytes(32)).ToLowerInvariant();
             request.Headers.Add("Cookie", "csrf_token=" + csrf);
@@ -157,7 +190,7 @@ internal sealed class CabinetApi
             request.Content = JsonContent.Create(body, options: Json);
         try
         {
-            return await Http.SendAsync(request, ct);
+            return await http.SendAsync(request, ct);
         }
         catch (HttpRequestException)
         {
@@ -187,11 +220,23 @@ internal sealed class CabinetApi
     private static void EnsureSuccess(HttpResponseMessage response)
     {
         if (!response.IsSuccessStatusCode)
-            throw new CabinetApiException(response.StatusCode);
+        {
+            string? detail = null;
+            try
+            {
+                using var body = JsonDocument.Parse(response.Content.ReadAsStream());
+                if (body.RootElement.TryGetProperty("detail", out var value) && value.ValueKind == JsonValueKind.String)
+                    detail = value.GetString();
+            }
+            catch (JsonException) { }
+            throw new CabinetApiException(response.StatusCode, detail);
+        }
     }
 }
 
-internal sealed class CabinetApiException(HttpStatusCode status) : Exception(status switch
+internal sealed class CabinetApiException(HttpStatusCode status, string? detail = null) : Exception(
+    (int)status is >= 400 and < 500 && detail is { Length: > 0 and <= 400 } && !detail.Any(char.IsControl)
+    ? detail : status switch
 {
     HttpStatusCode.Unauthorized => "Кабинет отклонил вход. Проверьте данные или войдите заново.",
     HttpStatusCode.Forbidden => "Кабинет запретил доступ. Проверьте настройки входа и подтверждение email.",

@@ -76,6 +76,7 @@ internal static class UiSmoke
                 VerifyAppearanceEditor(window);
                 VerifyCoreVersionSection(window);
                 VerifyDnsEditors(window);
+                CabinetUiFixture.Verify(window);
                 if (screenshotDirectory is not null)
                     CapturePages(window, screenshotDirectory);
                 Console.WriteLine("PASS WPF pages and routing dialog controls render in both themes");
@@ -148,7 +149,7 @@ internal static class UiSmoke
     {
         var layout = (FrameworkElement)window.Content;
         foreach (bool light in new[] { false, true })
-        foreach (var (page, count) in new[] { ("Profiles", 2), ("Cabinet", 2), ("Diagnostics", 6) })
+        foreach (var (page, count) in new[] { ("Profiles", 2), ("Cabinet", 4), ("Diagnostics", 6) })
         {
             window.ApplyTheme(light);
             ((RadioButton)window.FindName(page + "Nav")).IsChecked = true;
@@ -706,7 +707,15 @@ internal static class UiSmoke
                     if (names[index] == "Settings")
                         PumpUi(300);
                     scroll.ScrollToTop();
+                    if (names[index] == "Cabinet")
+                        CabinetUiFixture.Apply(window);
                     Save(layout, width, 765, $"{theme}-{width}-{names[index]}");
+                    if (names[index] == "Cabinet")
+                    {
+                        scroll.ScrollToEnd();
+                        Save(layout, width, 765, $"{theme}-{width}-Cabinet-Wallet-Catalog");
+                        CabinetUiFixture.Clear(window);
+                    }
                     if (names[index] == "Settings")
                     {
                         var network = (FrameworkElement)window.FindName("NetworkSettings");

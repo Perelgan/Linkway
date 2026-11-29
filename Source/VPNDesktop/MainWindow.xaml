@@ -306,6 +306,10 @@
                                 </Style>
                             </TextBlock.Style>
                         </TextBlock>
+                        <TextBlock x:Name="CabinetPendingOperation" TextWrapping="Wrap" Foreground="{DynamicResource StatusWarning}"
+                            Margin="0,0,0,8" Visibility="Collapsed"/>
+                        <Button x:Name="CabinetReviewOperationButton" Content="Проверить результат операции…" Click="ReviewCabinetOperation"
+                            Visibility="Collapsed" HorizontalAlignment="Left" Margin="0,0,0,14"/>
                         <local:SettingsColumns x:Name="CabinetSections">
                             <Expander x:Name="AccountSection" Style="{StaticResource SettingsSection}" Header="Вход и профиль"
                                 Tag="Email и Telegram" IsExpanded="True" Expanded="PageSectionChanged" Collapsed="PageSectionChanged">
@@ -335,12 +339,99 @@
                                 </StackPanel>
                             </Expander>
                             <Expander x:Name="AccountSubscriptionsSection" Style="{StaticResource SettingsSection}" Header="Подписки аккаунта"
-                                Tag="Синхронизация источников" IsExpanded="True" Expanded="PageSectionChanged" Collapsed="PageSectionChanged">
+                                Tag="Тарифы и подключение" IsExpanded="True" Expanded="PageSectionChanged" Collapsed="PageSectionChanged">
                                 <StackPanel>
                                     <TextBlock x:Name="CabinetSubscriptionsNote" Text="Войдите в аккаунт, чтобы загрузить свои подписки."
                                         TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,0,0,16"/>
                                     <Button x:Name="SyncCabinetButton" Content="Обновить подписки"
-                                        Click="RefreshCabinet" Margin="0" HorizontalAlignment="Left" IsEnabled="False"/>
+                                        Click="RefreshCabinet" Margin="0,0,0,12" HorizontalAlignment="Left" IsEnabled="False"/>
+                                    <ListBox x:Name="CabinetPlansList" Style="{StaticResource DarkList}" MaxHeight="330"
+                                        ItemContainerStyle="{StaticResource ChoiceItem}" SelectionChanged="CabinetPlanChanged"
+                                        AutomationProperties.Name="Подписки аккаунта">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Margin="4,6">
+                                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                                    <TextBlock Text="{Binding Summary}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,5,0,0"/>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                    <TextBlock x:Name="CabinetConnectionChoice" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,12,0,6"/>
+                                    <WrapPanel>
+                                        <Button x:Name="CabinetUsePlanButton" Content="Выбрать для подключения" Click="UseCabinetPlan" Margin="0,0,6,6"/>
+                                        <Button x:Name="CabinetRenewButton" Content="Продлить…" Click="RenewCabinetPlan" Margin="0,0,6,6"/>
+                                        <Button x:Name="CabinetAutopayButton" Content="Автопродление…" Click="ChangeCabinetAutopay" Margin="0,0,6,6"/>
+                                        <Button x:Name="CabinetPauseButton" Content="Приостановить" Click="PauseCabinetPlan" Margin="0,0,6,6"/>
+                                        <Button x:Name="CabinetSwitchButton" Content="Сменить тариф…" Click="SwitchCabinetTariff" Margin="0,0,6,6"/>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Expander>
+                            <Expander x:Name="AccountWalletSection" Style="{StaticResource SettingsSection}" Header="Кошелёк"
+                                Tag="Баланс и пополнение" IsExpanded="True" Expanded="PageSectionChanged" Collapsed="PageSectionChanged">
+                                <StackPanel>
+                                    <TextBlock x:Name="CabinetBalanceLabel" Text="Войдите в аккаунт" Style="{StaticResource SectionTitle}"/>
+                                    <TextBlock x:Name="CabinetWalletStatus" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,0,0,10"/>
+                                    <Button x:Name="CabinetWalletRefresh" Content="Обновить кошелёк" Click="RefreshCabinetWallet" HorizontalAlignment="Left" Margin="0,0,0,14"/>
+                                    <StackPanel x:Name="CabinetTopUpForm">
+                                        <TextBlock Text="Способ оплаты" Style="{StaticResource Label}"/>
+                                        <ComboBox x:Name="CabinetPaymentMethod" DisplayMemberPath="Name" SelectionChanged="CabinetPaymentMethodChanged"
+                                            AutomationProperties.Name="Способ оплаты" Margin="0,0,0,12"/>
+                                        <ComboBox x:Name="CabinetPaymentOption" DisplayMemberPath="Name" SelectionChanged="CabinetPaymentOptionChanged"
+                                            AutomationProperties.Name="Вариант оплаты" Margin="0,0,0,12" Visibility="Collapsed"/>
+                                        <TextBlock x:Name="CabinetPaymentLimits" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,0,0,12"/>
+                                        <TextBlock Text="Сумма в рублях" Style="{StaticResource Label}"/>
+                                        <TextBox x:Name="CabinetTopUpAmount" MaxLength="14" AutomationProperties.Name="Сумма пополнения в рублях" Margin="0,0,0,12"/>
+                                        <StackPanel x:Name="CabinetPaymentEmailForm" Visibility="Collapsed">
+                                            <TextBlock Text="Email для чека" Style="{StaticResource Label}"/>
+                                            <TextBox x:Name="CabinetPaymentEmail" MaxLength="254" Margin="0,0,0,12" AutomationProperties.Name="Email для чека"/>
+                                        </StackPanel>
+                                        <StackPanel x:Name="CabinetPaymentPhoneForm" Visibility="Collapsed">
+                                            <TextBlock Text="Телефон банка (+7…)" Style="{StaticResource Label}"/>
+                                            <TextBox x:Name="CabinetPaymentPhone" MaxLength="12" Margin="0,0,0,12" AutomationProperties.Name="Телефон банка"/>
+                                        </StackPanel>
+                                        <Button x:Name="CabinetTopUpButton" Content="Пополнить…" Click="TopUpCabinetWallet" HorizontalAlignment="Left" Style="{StaticResource PrimaryButton}"/>
+                                    </StackPanel>
+                                    <TextBlock Text="Оплата откроется в браузере. После оплаты вернитесь в Linkway и проверьте платёж."
+                                        TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,12,0,12"/>
+                                    <Button x:Name="CabinetLastPaymentButton" Content="Открыть созданный платёж" Click="OpenLastCabinetPayment"
+                                        Visibility="Collapsed" HorizontalAlignment="Left" Margin="0,0,0,12"/>
+                                    <TextBlock Text="Последние платежи" Style="{StaticResource Label}"/>
+                                    <ComboBox x:Name="CabinetPendingPayments" DisplayMemberPath="Label" SelectionChanged="CabinetPendingPaymentChanged"
+                                        AutomationProperties.Name="Последние платежи" Margin="0,0,0,8"/>
+                                    <WrapPanel>
+                                        <Button x:Name="CabinetOpenPaymentButton" Content="Открыть оплату" Click="OpenCabinetPayment" Margin="0,0,6,6"/>
+                                        <Button x:Name="CabinetCheckPaymentButton" Content="Проверить платёж" Click="CheckCabinetPayment" Margin="0,0,6,6"/>
+                                    </WrapPanel>
+                                    <Expander Header="Последние 20 операций" Margin="0,12,0,0">
+                                        <ItemsControl x:Name="CabinetTransactions">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate><TextBlock Text="{Binding Label}" TextWrapping="Wrap" Margin="0,4"/></DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </Expander>
+                                </StackPanel>
+                            </Expander>
+                            <Expander x:Name="AccountTariffsSection" Style="{StaticResource SettingsSection}" Header="Купить тариф"
+                                Tag="Покупка с баланса" IsExpanded="True" Expanded="PageSectionChanged" Collapsed="PageSectionChanged">
+                                <StackPanel>
+                                    <Button x:Name="CabinetCatalogRefresh" Content="Обновить тарифы" Click="RefreshCabinetCatalog" HorizontalAlignment="Left" Margin="0,0,0,12"/>
+                                    <TextBlock x:Name="CabinetCatalogStatus" Text="Войдите в аккаунт, чтобы увидеть доступные тарифы."
+                                        TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,0,0,12"/>
+                                    <Button x:Name="CabinetClassicPurchaseButton" Content="Настроить подписку…" Click="PurchaseCabinetClassic"
+                                        HorizontalAlignment="Left" Visibility="Collapsed" Margin="0,0,0,12"/>
+                                    <StackPanel x:Name="CabinetPurchaseForm">
+                                        <TextBlock Text="Тариф" Style="{StaticResource Label}"/>
+                                        <ComboBox x:Name="CabinetTariffBox" DisplayMemberPath="Name" SelectionChanged="CabinetTariffChanged" AutomationProperties.Name="Тариф для покупки"/>
+                                        <TextBlock x:Name="CabinetTariffDescription" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,12,0,12"/>
+                                        <TextBlock Text="Срок и стоимость" Style="{StaticResource Label}"/>
+                                        <ComboBox x:Name="CabinetPeriodBox" DisplayMemberPath="Display" AutomationProperties.Name="Срок тарифа" Margin="0,0,0,12"/>
+                                        <StackPanel x:Name="CabinetCustomTrafficForm" Visibility="Collapsed">
+                                            <TextBlock x:Name="CabinetCustomTrafficLabel" Style="{StaticResource Label}" TextWrapping="Wrap"/>
+                                            <TextBox x:Name="CabinetCustomTraffic" MaxLength="6" AutomationProperties.Name="Трафик тарифа в гигабайтах" Margin="0,0,0,12"/>
+                                        </StackPanel>
+                                        <Button x:Name="CabinetPurchaseButton" Content="Купить с баланса…" Click="PurchaseCabinetTariff" HorizontalAlignment="Left" Style="{StaticResource PrimaryButton}"/>
+                                    </StackPanel>
                                 </StackPanel>
                             </Expander>
                         </local:SettingsColumns>
@@ -356,13 +447,13 @@
                                         Style="{StaticResource RouteAction}" Click="OpenRoutingProfileMenu" Margin="8,0,0,0"
                                         AutomationProperties.Name="Действия с профилем" ToolTip="Действия с профилем">
                                     <Button.ContextMenu>
-                                        <ContextMenu Background="{DynamicResource Panel}" Foreground="{DynamicResource Ink}" BorderBrush="{DynamicResource Line}">
+                                        <ContextMenu Style="{StaticResource ProfileMenu}">
                                             <MenuItem Header="Новый профиль" Click="NewRoutingProfile"/>
                                             <MenuItem Header="Переименовать" Click="RenameRoutingProfile"/>
-                                            <Separator/>
+                                            <Separator Style="{StaticResource ProfileMenuSeparator}"/>
                                             <MenuItem Header="Импорт…" Click="ImportRoutingProfile"/>
                                             <MenuItem Header="Экспорт…" Click="ExportRoutingProfile"/>
-                                            <Separator/>
+                                            <Separator Style="{StaticResource ProfileMenuSeparator}"/>
                                             <MenuItem x:Name="RoutingDeleteProfile" Header="Удалить профиль" Click="DeleteRoutingProfile"/>
                                         </ContextMenu>
                                     </Button.ContextMenu>

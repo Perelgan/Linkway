@@ -13,6 +13,7 @@ public partial class MainWindow
     private CabinetSession? cabinetSession;
     private string? cabinetAccessToken;
     private CancellationTokenSource? telegramLogin;
+    private CabinetApi cabinetApi = new();
 
     private async void RestoreCabinetOnLoad(object sender, RoutedEventArgs e)
     {
@@ -42,12 +43,14 @@ public partial class MainWindow
         CabinetLoginForm.IsEnabled = idle && !connected && profilesReadable;
         SyncCabinetButton.IsEnabled = signedIn && idle && profilesReadable;
         CabinetSubscriptionsNote.Text = signedIn
-            ? "Подписки аккаунта загружаются автоматически. Обновите их, чтобы получить свежий список серверов."
+            ? cabinetPlans.Length == 0 ? "В аккаунте пока нет подписок. Обновите список или выберите тариф."
+                : "Здесь показаны все подписки, включая истёкшие и приостановленные."
             : "Войдите в аккаунт, чтобы загрузить свои подписки.";
         SignOutCabinetButton.IsEnabled = idle;
         CancelTelegramLoginButton.Visibility = telegramLogin is null ? Visibility.Collapsed : Visibility.Visible;
         CancelTelegramLoginButton.IsEnabled = telegramLogin is { IsCancellationRequested: false } && !closing;
         CabinetAccountName.Text = cabinetSession?.Account ?? "";
+        UpdateCabinetCommerceControls(idle, signedIn);
     }
 
     private async void CabinetPasswordKeyDown(object sender, KeyEventArgs e)
@@ -69,13 +72,13 @@ public partial class MainWindow
             throw new IOException("Введите email и пароль от кабинета.");
         CabinetPasswordBox.Clear();
         CabinetStatus.Text = "Входим в аккаунт…";
-        var tokens = await new CabinetApi().LoginAsync(email, password, lifetime.Token);
+        var tokens = await cabinetApi.LoginAsync(email, password, lifetime.Token);
         await CompleteCabinetLoginAsync(tokens, email);
     });
 
     private async void LoginCabinetTelegram(object sender, RoutedEventArgs e) => await RunCabinetAsync(async () =>
     {
-        var api = new CabinetApi();
+        var api = cabinetApi;
         using var pending = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
         telegramLogin = pending;
         UpdateControls();
@@ -129,14 +132,14 @@ public partial class MainWindow
     }
 
     private async void RefreshCabinet(object sender, RoutedEventArgs e) =>
-        await RunCabinetAsync(() => SyncCabinetAsync(openConnectionPage: true));
+        await RunCabinetAsync(() => SyncCabinetAsync(refreshAccount: true));
 
     private async void SignOutCabinet(object sender, RoutedEventArgs e) => await RunCabinetAsync(async () =>
     {
         if (cabinetSession is not { } saved)
             return;
         await ClearCabinetSessionAsync();
-        try { await new CabinetApi().LogoutAsync(saved.RefreshToken, lifetime.Token); }
+        try { await cabinetApi.LogoutAsync(saved.RefreshToken, lifetime.Token); }
         catch (Exception error) when (error is IOException or CabinetApiException)
         {
             SetCabinetStatus("Вы вышли из аккаунта на этом устройстве. Кабинет не подтвердил отзыв сессии.");
@@ -150,6 +153,7 @@ public partial class MainWindow
         CabinetSession.Delete();
         cabinetSession = null;
         cabinetAccessToken = null;
+        ClearCabinetCommerce();
         try
         {
             if (activeServer?.Source.CabinetPlanId is not null)
@@ -162,22 +166,17 @@ public partial class MainWindow
         }
     }
 
-    private async Task SyncCabinetAsync(bool openConnectionPage = false)
+    private async Task SyncCabinetAsync(bool openConnectionPage = false, bool refreshAccount = false)
     {
         if (cabinetSession is not { } saved)
             return;
-        var api = new CabinetApi();
+        var api = cabinetApi;
         CabinetStatus.Text = "Загружаем подписки аккаунта…";
         try
         {
-            cabinetAccessToken ??= await RefreshCabinetTokenAsync(api, saved);
-            CabinetApi.Plan[] plans;
-            try { plans = await api.GetPlansAsync(cabinetAccessToken, lifetime.Token); }
-            catch (CabinetApiException error) when (error.Status == HttpStatusCode.Unauthorized)
-            {
-                cabinetAccessToken = await RefreshCabinetTokenAsync(api, cabinetSession!);
-                plans = await api.GetPlansAsync(cabinetAccessToken, lifetime.Token);
-            }
+            var list = await CabinetReadAsync(token => api.GetPlanListAsync(token, lifetime.Token));
+            CabinetApi.Plan[] plans = list.Subscriptions;
+            ShowCabinetPlans(list);
 
             var previous = profiles.Where(profile => profile.CabinetPlanId is not null)
                 .ToDictionary(profile => profile.CabinetPlanId!.Value);
@@ -190,7 +189,7 @@ public partial class MainWindow
                 string? tariffName = plan.DisplayName;
                 if (tariffName is null)
                 {
-                    try { tariffName = await api.GetTariffNameAsync(plan.Id, cabinetAccessToken, lifetime.Token); }
+                    try { tariffName = await CabinetReadAsync(token => api.GetTariffNameAsync(plan.Id, token, lifetime.Token)); }
                     catch (IOException) { /* The title lookup is optional. Keep loading the servers. */ }
                 }
                 string name = tariffName ?? existing?.Name ?? "Тариф не указан";
@@ -198,7 +197,7 @@ public partial class MainWindow
                 {
                     string? url = plan.SubscriptionUrl;
                     if (string.IsNullOrWhiteSpace(url))
-                        url = await api.GetConnectionLinkAsync(plan.Id, cabinetAccessToken, lifetime.Token);
+                        url = await CabinetReadAsync(token => api.GetConnectionLinkAsync(plan.Id, token, lifetime.Token));
                     if (url is null || !Subscription.TryGetAddress(url, out var address)
                         || address!.Scheme != Uri.UriSchemeHttps || address.UserInfo.Length != 0)
                     {
@@ -225,9 +224,11 @@ public partial class MainWindow
             if (activeServer?.Source.CabinetPlanId is { } activePlan
                 && loaded.All(profile => profile.CabinetPlanId != activePlan))
                 await StopAsync();
-            var selected = loaded.FirstOrDefault();
+            var selected = loaded.FirstOrDefault(profile => profile.CabinetPlanId == cabinetSession?.SelectedPlanId)
+                ?? loaded.FirstOrDefault(profile => profile.Id == Current?.Id) ?? loaded.FirstOrDefault();
             profiles = [.. profiles.Where(profile => profile.CabinetPlanId is null), .. loaded];
-            ShowProfiles(selected?.Id ?? Current?.Id, preferSelected: openConnectionPage && session is null);
+            ShowProfiles(selected?.Id ?? Current?.Id,
+                preferSelected: session is null && (openConnectionPage || cabinetSession?.SelectedPlanId is not null));
             if (openConnectionPage && selected is not null)
                 ConnectionNav.IsChecked = true;
 
@@ -239,6 +240,8 @@ public partial class MainWindow
             CabinetStatus.Text = loaded.Count == 1 ? $"{status} {SubscriptionRuleSummary(loaded[0])}" : status;
             if (deviceError is not null)
                 SetCabinetStatus($"{deviceError} Рабочих серверов в списке: {count}.");
+            if (refreshAccount)
+                await LoadCabinetCommerceAsync();
         }
         catch (CabinetApiException error) when (error.Status == HttpStatusCode.Unauthorized)
         {
@@ -266,6 +269,11 @@ public partial class MainWindow
     private async Task RunCabinetAsync(Func<Task> action) => await RunAsync(async () =>
     {
         try { await action(); }
+        catch (CabinetApiException error) when (error.Status == HttpStatusCode.Unauthorized)
+        {
+            await ClearCabinetSessionAsync();
+            SetCabinetStatus("Сессия кабинета истекла. Войдите в аккаунт снова.");
+        }
         catch (Exception error) when (error is IOException or CabinetApiException)
         {
             SetCabinetStatus(error.Message);

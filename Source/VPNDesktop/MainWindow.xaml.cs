@@ -59,6 +59,7 @@ public partial class MainWindow : Window
         InitializeRouting();
         ShowProfiles(profiles.FirstOrDefault()?.Id);
         Loaded += RestoreCabinetOnLoad;
+        Activated += RefreshCabinetPaymentOnActivate;
         Closing += CloseWindow;
         Application.Current.SessionEnding += (_, _) => systemEnding = true;
         watchdog.Tick += CheckProcess;
@@ -131,6 +132,8 @@ public partial class MainWindow : Window
         ConnectionPage.Visibility = sender == ConnectionNav ? Visibility.Visible : Visibility.Collapsed;
         ProfilesPage.Visibility = sender == ProfilesNav ? Visibility.Visible : Visibility.Collapsed;
         CabinetPage.Visibility = sender == CabinetNav ? Visibility.Visible : Visibility.Collapsed;
+        if (sender == CabinetNav)
+            LoadCabinetCommerceOnOpen();
         SettingsPage.Visibility = sender == SettingsNav ? Visibility.Visible : Visibility.Collapsed;
         DiagnosticsPage.Visibility = sender == DiagnosticsNav ? Visibility.Visible : Visibility.Collapsed;
         if (sender == DiagnosticsNav)
@@ -165,6 +168,11 @@ public partial class MainWindow : Window
         }
 
         RefreshRoutingSourceView();
+        if (SelectedServer?.Source.CabinetPlanId is { } planId && cabinetSession is { } saved && saved.SelectedPlanId != planId)
+        {
+            try { SaveCabinetSession(saved with { SelectedPlanId = planId }); }
+            catch (IOException) { Message.Text = "Не удалось запомнить выбранную подписку."; }
+        }
         UpdateControls();
     }
 
@@ -516,6 +524,8 @@ public partial class MainWindow : Window
     {
         if (server.Source.CabinetPlanId is null)
             Replace(server.Source with { Selected = server.Node.Name });
+        else if (cabinetSession is { } saved)
+            SaveCabinetSession(saved with { SelectedPlanId = server.Source.CabinetPlanId });
     }
 
     private async void CheckAllServers(object sender, RoutedEventArgs e)
