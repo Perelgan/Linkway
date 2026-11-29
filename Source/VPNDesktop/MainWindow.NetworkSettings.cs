@@ -13,6 +13,7 @@ public partial class MainWindow
         FakeIpToggle.IsEnabled = GeoRefreshToggle.IsEnabled = available && core == CoreKind.Mihomo;
         FakeIpToggle.ToolTip = GeoRefreshToggle.ToolTip = core == CoreKind.Mihomo ? null : "Этот параметр пока применяется только к Mihomo.";
         ResolversBox.IsReadOnly = DomainResolversBox.IsReadOnly = !available || !dnsSupported;
+        DnsComposer.IsEnabled = available && dnsSupported;
         RuleSetsBox.IsReadOnly = !available;
         SaveNetworkButton.IsEnabled = available;
         NetworkSettingsNote.Text = !available ? "Изменение настроек временно недоступно: дождитесь завершения текущей операции или восстановления связи с VPN." : core switch

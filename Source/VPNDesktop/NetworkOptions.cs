@@ -47,20 +47,7 @@ internal sealed record NetworkOptions(ServerStrategy Strategy = ServerStrategy.M
         }
     }
 
-    private static string Resolver(string input)
-    {
-        if (!input.Contains('%') && IPAddress.TryParse(input, out var ip))
-            return ip.AddressFamily == System.Net.Sockets.AddressFamily.InterNetworkV6 ? $"udp://[{ip}]:53" : ip.ToString();
-        if (Uri.TryCreate(input, UriKind.Absolute, out var uri) && uri.Scheme is "https" or "tls" &&
-            uri.Host.Length != 0 && uri.UserInfo.Length == 0 && uri.Fragment.Length == 0)
-        {
-            if (uri.Scheme == "https")
-                return uri.AbsoluteUri;
-            if (uri.AbsolutePath == "/" && uri.Query.Length == 0)
-                return uri.GetLeftPart(UriPartial.Authority);
-        }
-        throw new IOException("Укажите IP-адрес DNS, https:// для DoH или tls:// для DoT.");
-    }
+    private static string Resolver(string input) => DnsEndpoint.Normalize(input);
 
     private static string[] Lines(string input, int limit)
     {

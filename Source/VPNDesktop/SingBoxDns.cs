@@ -45,9 +45,9 @@ internal static class SingBoxDns
             else
             {
                 var uri = new Uri(address, UriKind.Absolute);
-                if (uri.Scheme is not ("udp" or "https" or "tls"))
+                if (uri.Scheme is not ("udp" or "tcp" or "https" or "tls" or "quic"))
                     throw new IOException("Неподдерживаемый тип DNS sing-box.");
-                int port = uri.Port < 0 ? uri.Scheme == "https" ? 443 : uri.Scheme == "tls" ? 853 : 53 : uri.Port;
+                int port = uri.Port < 0 ? DnsEndpoint.DefaultPort(uri.Scheme) : uri.Port;
                 if (port is < 1 or > 65535)
                     throw new IOException("Некорректный порт DNS.");
                 server["type"] = uri.Scheme;

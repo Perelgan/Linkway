@@ -110,6 +110,44 @@ internal static class UiSmoke
             window.UpdateNetworkSettingsControls(true, CoreKind.Mihomo, false);
             if (dns.IsReadOnly || !((CheckBox)window.FindName("FakeIpToggle")).IsEnabled)
                 throw new InvalidOperationException("Mihomo DNS settings must remain editable.");
+            VerifyDnsComposer();
+        }
+
+        void VerifyDnsComposer()
+        {
+            var protocols = (ComboBox)window.FindName("DnsProtocolBox");
+            var port = (TextBox)window.FindName("DnsPortBox");
+            var path = (FrameworkElement)window.FindName("DnsPathPanel");
+            var address = (TextBox)window.FindName("DnsAddressBox");
+            var scope = (ComboBox)window.FindName("DnsScopeBox");
+            var add = (Button)window.FindName("AddDnsButton");
+            dns.Text = "9.9.9.9";
+            domains.Text = "existing.test=tls://1.0.0.1";
+            protocols.SelectedIndex = 1;
+            if (port.Text != "853" || path.Visibility != Visibility.Collapsed)
+                throw new InvalidOperationException("DoT selection did not update the port and path controls.");
+            address.Text = "dns.example";
+            scope.SelectedIndex = 0;
+            add.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if (!dns.Text.Contains("tls://dns.example:853") || !dns.Text.StartsWith("9.9.9.9"))
+                throw new InvalidOperationException("Adding DNS must preserve existing resolver entries.");
+            scope.SelectedIndex = 1;
+            ((TextBox)window.FindName("DnsDomainBox")).Text = "example.test";
+            protocols.SelectedIndex = 0;
+            if (port.Text != "443" || path.Visibility != Visibility.Visible ||
+                ((FrameworkElement)window.FindName("DnsDomainPanel")).Visibility != Visibility.Visible)
+                throw new InvalidOperationException("DoH/domain controls did not appear.");
+            add.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if (!domains.Text.Contains("example.test=https://dns.example/dns-query") || !domains.Text.StartsWith("existing.test="))
+                throw new InvalidOperationException("The DNS builder lost the domain override or earlier entries.");
+            string before = domains.Text;
+            port.Text = "0";
+            add.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if (domains.Text != before || ((TextBlock)window.FindName("DnsComposerStatus")).Visibility != Visibility.Visible)
+                throw new InvalidOperationException("An invalid DNS entry must leave the current list intact and show an error.");
+            port.Text = "443";
+            scope.SelectedIndex = 0;
+            Render((FrameworkElement)window.Content);
         }
     }
 
@@ -320,6 +358,9 @@ internal static class UiSmoke
                     Save(layout, width, 765, $"{theme}-{width}-{names[index]}");
                     if (names[index] == "Settings")
                     {
+                        var network = (FrameworkElement)window.FindName("NetworkSettings");
+                        scroll.ScrollToVerticalOffset(scroll.VerticalOffset + network.TranslatePoint(new Point(), scroll).Y - 24);
+                        Save(layout, width, 765, $"{theme}-{width}-DNS");
                         scroll.ScrollToEnd();
                         Save(layout, width, 765, $"{theme}-{width}-Updates");
                     }

@@ -37,7 +37,26 @@ internal static class DnsConfigChecks
         try { _ = SingBoxDns.Build(new(Resolvers: "https://dns.example:0/dns-query")); }
         catch (System.IO.IOException) { rejected = true; }
         Require(rejected, "Invalid DNS ports must fail before connecting.");
+        var entries = new[] { "https", "tls", "quic", "udp", "tcp" }
+            .Select(protocol => DnsEndpoint.Compose(protocol, "dns.example", "", "/custom-dns")).ToArray();
+        var protocols = JsonSerializer.SerializeToElement(SingBoxDns.Build(new(Resolvers: string.Join('\n', entries))))
+            .GetProperty("servers").EnumerateArray().Skip(1).ToArray();
+        Require(protocols.Select(server => server.GetProperty("type").GetString()).SequenceEqual(new[] { "https", "tls", "quic", "udp", "tcp" }),
+            "All five protocol choices must reach the sing-box adapter.");
+        Require(protocols.Select(server => server.GetProperty("server_port").GetInt32()).SequenceEqual(new[] { 443, 853, 853, 53, 53 }),
+            "Protocol default ports are incorrect.");
+        Require(protocols[0].GetProperty("path").GetString() == "/custom-dns", "The DoH builder lost its path.");
+        var ipv6 = new Uri(DnsEndpoint.Compose("tcp", "2001:4860:4860::8888", "5353", ""));
+        Require(ipv6.Port == 5353 && ipv6.Host.Trim('[', ']') == "2001:4860:4860::8888", "IPv6 custom port was not preserved.");
+        foreach (string port in new[] { "0", "65536", "-1", "abc" })
+        {
+            rejected = false;
+            try { _ = DnsEndpoint.Compose("tls", "dns.example", port, ""); }
+            catch (System.IO.IOException) { rejected = true; }
+            Require(rejected, "The DNS builder accepted an invalid port: " + port);
+        }
         Console.WriteLine("PASS sing-box DNS conversion: UDP, IPv6, DoH, DoT, domain overrides, multiple resolvers and validation (no core started)");
+        Console.WriteLine("PASS DNS protocol builder: DoH, DoT, DoQ, UDP, TCP, default/custom ports and IPv6 (no core started)");
     }
 
     private static void Require(bool result, string message)
