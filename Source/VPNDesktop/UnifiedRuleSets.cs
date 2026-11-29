@@ -28,7 +28,7 @@ internal static class UnifiedRuleSets
             string path = provider.GetProperty("path").GetString()!.Replace("./", "");
             if (!plan.Mihomo.RemoteRuleFiles.TryGetValue(path, out var address))
                 throw new IOException("Адрес набора правил отсутствует.");
-            string hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(address.AbsoluteUri + format + provider.GetProperty("behavior").GetString())));
+            string hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(address.AbsoluteUri + "\n" + format + "\n" + provider.GetProperty("behavior").GetString())));
             string cacheDirectory = Path.Combine(ProfileStore.DirectoryPath, "converted-rules");
             Directory.CreateDirectory(cacheDirectory);
             string cache = Path.Combine(cacheDirectory, hash + ".txt");
@@ -123,7 +123,7 @@ internal static class UnifiedRuleSets
                 (pair.Value.TryGetProperty("payload", out var payload)
                     ? payload.EnumerateArray().Select(value => value.GetString()!).ToArray() : []);
             string behavior = pair.Value.GetProperty("behavior").GetString()!;
-            var parsed = lines.Select(line => Parse(line, behavior)).ToArray();
+            var parsed = lines.Select(line => ParseProviderRule(line, behavior)).ToArray();
             conditions.AddRange(parsed);
             var rules = parsed.Select(SingBoxRouting.Condition).ToArray();
             if (loaded is not null && rules.Length == 0)
@@ -150,7 +150,7 @@ internal static class UnifiedRuleSets
     private static IEnumerable<RoutingCondition> Flatten(RoutingCondition condition) =>
         condition.Children.Length == 0 ? [condition] : condition.Children.SelectMany(Flatten);
 
-    private static RoutingCondition Parse(string text, string behavior)
+    internal static RoutingCondition ParseProviderRule(string text, string behavior)
     {
         text = text.Trim();
         return behavior switch

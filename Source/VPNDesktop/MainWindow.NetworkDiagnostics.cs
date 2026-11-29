@@ -62,7 +62,7 @@ public partial class MainWindow
         var tasks = new List<Task<string>>();
         if (core is not null)
         {
-            string coreName = core.Core == CoreKind.SingBox ? "sing-box" : "Mihomo";
+            string coreName = CoreName(core.Core);
             tasks.Add(MeasureAsync($"Локальный порт {coreName}", async ct =>
             {
                 using var socket = new TcpClient(AddressFamily.InterNetwork);
@@ -91,7 +91,7 @@ public partial class MainWindow
 
         if (proxy is not null && core is not null)
         {
-            string coreName = core.Core == CoreKind.SingBox ? "sing-box" : "Mihomo";
+            string coreName = CoreName(core.Core);
             var requests = new[]
             {
                 MeasureHttpAsync($"HTTPS через {coreName} · основной сайт", proxy, PrimaryProbe, token),

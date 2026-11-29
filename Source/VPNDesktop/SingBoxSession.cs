@@ -9,12 +9,14 @@ using System.Text.Json;
 
 namespace VPNDesktop;
 
-internal sealed class SingBoxSession(Process process, ProcessJob job, HttpClient api, string configPath, int port) : IAsyncDisposable
+internal sealed class SingBoxSession(Process process, ProcessJob job, HttpClient api, string configPath, int port) : IAlternativeCore
 {
     private readonly CancellationTokenSource groupLifetime = new();
     private Task? groupMonitor;
     public bool Exited => process.HasExited;
     public int Port => port;
+    public CoreKind Kind => CoreKind.SingBox;
+    public string Version => SingBoxInstallation.Version;
 
     public static async Task<SingBoxSession> StartAsync(HostedConfiguration config, string runtimeDirectory, CancellationToken token)
     {

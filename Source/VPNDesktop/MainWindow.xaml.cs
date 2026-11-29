@@ -203,14 +203,14 @@ public partial class MainWindow : Window
         bool useTun = TunMode.IsChecked == true;
         bool idle = !busy && !closing;
         bool editable = idle && !connected;
-        ProbeRouteButton.IsEnabled = ProbeRouteInput.IsEnabled = idle && session?.Core != CoreKind.SingBox;
+        ProbeRouteButton.IsEnabled = ProbeRouteInput.IsEnabled = idle && !AlternativeSession;
         UpdateSettingsControls(idle, connected);
         UpdateCabinetControls(idle, connected);
         UpdateRoutingControls(idle);
         bool editableProfiles = editable && profilesReadable;
         var profile = Current;
         ProfilesList.IsEnabled = editableProfiles && profiles.Count > 0;
-        NodesList.IsEnabled = idle && profilesReadable && hasServers && session?.Core != CoreKind.SingBox;
+        NodesList.IsEnabled = idle && profilesReadable && hasServers && !AlternativeSession;
         RefreshButton.IsEnabled = editableProfiles && profile?.Subscription is not null;
         bool hasSubscriptions = cabinetSession is not null || profiles.Any(source => source.Subscription is not null);
         RefreshSubscriptionsButton.IsEnabled = idle && profilesReadable && hasSubscriptions;
@@ -221,7 +221,7 @@ public partial class MainWindow : Window
         ImportButton.IsEnabled = SourceBox.IsEnabled = NameBox.IsEnabled = editableProfiles;
         ProxyMode.IsEnabled = editable && !killSwitch && !backgroundUnavailable;
         TunMode.IsEnabled = ProxyMode.IsEnabled;
-        BypassLan.IsEnabled = idle && !backgroundUnavailable && session?.Core != CoreKind.SingBox;
+        BypassLan.IsEnabled = idle && !backgroundUnavailable && !AlternativeSession;
         ConnectButton.Visibility = connected || hasServers ? Visibility.Visible : Visibility.Collapsed;
         ServerSelection.Visibility = hasServers ? Visibility.Visible : Visibility.Collapsed;
         ConnectButton.IsEnabled = idle && !backgroundUnavailable && (connected || SelectedServer is not null);
@@ -470,14 +470,23 @@ public partial class MainWindow : Window
         }
 
         var configuration = SessionConfiguration(server, routing.Active);
-        if (configuration.Core == CoreKind.SingBox)
+        if (configuration.Core != CoreKind.Mihomo)
         {
             var plan = UnifiedRoutingPlan.Build(1, 2, "", server.Source, server.Node.Name, profiles,
                 routing.Active, clientSettings.DirectLan, clientSettings.Network);
             var ruleSets = await UnifiedRuleSets.LoadAsync(plan, lifetime.Token);
-            _ = SingBoxConfig.Build(configuration, 1, 2, "", ruleSets);
-            Message.Text = "Проверяем ядро sing-box…";
-            await Task.Run(() => SingBoxInstallation.InstallAsync(lifetime.Token), lifetime.Token);
+            if (configuration.Core == CoreKind.Xray)
+            {
+                _ = XrayConfig.Build(configuration, 1, 2, ruleSets);
+                Message.Text = "Проверяем ядро Xray…";
+                await Task.Run(() => XrayInstallation.InstallAsync(lifetime.Token), lifetime.Token);
+            }
+            else
+            {
+                _ = SingBoxConfig.Build(configuration, 1, 2, "", ruleSets);
+                Message.Text = "Проверяем ядро sing-box…";
+                await Task.Run(() => SingBoxInstallation.InstallAsync(lifetime.Token), lifetime.Token);
+            }
         }
         Message.Text = "Запускаем подключение…";
         try
@@ -487,7 +496,7 @@ public partial class MainWindow : Window
             AcceptBackgroundSession(result);
             RecordEvent("Подключение установлено");
             Message.Text = useTun ? "Адаптер TUN запущен."
-                : $"Системный прокси ({(configuration.Core == CoreKind.SingBox ? "sing-box" : "Mihomo")}) работает на 127.0.0.1:{result.Connection!.Port}.";
+                : $"Системный прокси ({CoreName(configuration.Core)}) работает на 127.0.0.1:{result.Connection!.Port}.";
         }
         catch
         {

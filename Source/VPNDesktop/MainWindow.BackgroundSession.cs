@@ -144,7 +144,7 @@ public partial class MainWindow
         ScheduleRecovery();
         ClearBackgroundSession(interrupted: true);
         UpdateControls();
-        string name = core.Core == CoreKind.SingBox ? "sing-box" : "Mihomo";
+        string name = CoreName(core.Core);
         NotifyTray($"Ядро {name} завершилось.");
         Message.Text = killSwitch ? $"Ядро {name} завершилось. Kill Switch удерживает блокировку сети."
             : $"Ядро {name} завершилось. Подключение закрыто.";

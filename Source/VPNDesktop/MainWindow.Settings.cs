@@ -44,7 +44,7 @@ public partial class MainWindow
             Message.Text = "Не удалось прочитать сохранённые настройки.";
         }
         (clientSettings.Tun ? TunMode : ProxyMode).IsChecked = true;
-        ConnectionCore.SelectedIndex = SelectedCore == CoreKind.SingBox ? 1 : 0;
+        ConnectionCore.SelectedIndex = (int)SelectedCore;
         BypassLan.IsChecked = clientSettings.DirectLan;
         KillSwitchToggle.IsChecked = clientSettings.KillSwitch;
         (clientSettings.ExperimentalUpdates ? ExperimentalUpdates : StableUpdates).IsChecked = true;
@@ -88,11 +88,11 @@ public partial class MainWindow
 
     private void UpdateSettingsControls(bool idle, bool connected)
     {
-        NetworkSettings.IsEnabled = idle && !backgroundUnavailable && SelectedCore == CoreKind.Mihomo && session?.Core != CoreKind.SingBox;
+        NetworkSettings.IsEnabled = idle && !backgroundUnavailable && SelectedCore == CoreKind.Mihomo && !AlternativeSession;
         ConnectionCore.IsEnabled = idle && !connected && !killSwitch && !backgroundUnavailable;
-        bool singBox = (session?.Core ?? SelectedCore) == CoreKind.SingBox;
-        ConnectionCore.SelectedIndex = singBox ? 1 : 0;
-        ConnectionCoreNote.Visibility = singBox ? Visibility.Visible : Visibility.Collapsed;
+        bool alternative = (session?.Core ?? SelectedCore) != CoreKind.Mihomo;
+        ConnectionCore.SelectedIndex = (int)(session?.Core ?? SelectedCore);
+        ConnectionCoreNote.Visibility = alternative ? Visibility.Visible : Visibility.Collapsed;
         ConnectionCoreNote.Text = "Экспериментальные режимы PROXY и TUN с ручным выбором сервера. " +
             "Ядро скачивается при первом подключении. Маршрутизация подписки преобразуется автоматически. Расширенные настройки DNS доступны с Mihomo.";
         KillSwitchToggle.IsEnabled = idle && !connected && !killSwitch && !backgroundUnavailable && TunMode.IsChecked == true;

@@ -39,7 +39,7 @@ internal sealed class VpnSessionClient(HostedConnection connection)
 
     public static async Task<HostedAttachment> StartAsync(HostedConfiguration configuration, Action save, CancellationToken token)
     {
-        bool alternate = configuration.Core == CoreKind.SingBox;
+        bool alternate = configuration.Core != CoreKind.Mihomo;
         if (alternate && HostProtocol.Exists())
         {
             var status = await StatusAsync(token);
@@ -49,7 +49,7 @@ internal sealed class VpnSessionClient(HostedConnection connection)
                 await StopAsync(preserveGuard: false, token);
         }
         await HostRuntime.EnsureAsync(token, configuration.Core);
-        return await SendAsync<HostedAttachment>(new(alternate ? "start-sing-box" : "start", configuration), token, save);
+        return await SendAsync<HostedAttachment>(new(configuration.Core == CoreKind.Xray ? "start-xray" : alternate ? "start-sing-box" : "start", configuration), token, save);
     }
 
     public async Task ApplyRoutingAsync(HostedConfiguration configuration, Action save, CancellationToken token) =>

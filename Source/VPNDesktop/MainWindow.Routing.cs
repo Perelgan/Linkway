@@ -43,16 +43,16 @@ public partial class MainWindow
 
     private void UpdateRoutingControls(bool idle)
     {
-        RoutingModeNote.Text = (session?.Core ?? SelectedCore) == CoreKind.SingBox
-            ? "Правила подписки и профиля преобразуются в формат sing-box. После изменения переподключите VPN."
+        RoutingModeNote.Text = (session?.Core ?? SelectedCore) != CoreKind.Mihomo
+            ? "Правила подписки и профиля преобразуются в формат выбранного ядра. После изменения переподключите VPN."
             : TunMode.IsChecked == true
             ? "TUN перехватывает TCP, UDP и обычный DNS. Для правил приложений Mihomo определяет процесс по соединению."
             : "PROXY обрабатывает запросы приложений, использующих прокси. Для UDP и приложений без поддержки прокси используйте TUN.";
         RoutingEditor.IsEnabled = idle && routingReadable;
-        RoutingApply.IsEnabled = idle && routingReadable && !backgroundUnavailable && session?.Core != CoreKind.SingBox &&
+        RoutingApply.IsEnabled = idle && routingReadable && !backgroundUnavailable && !AlternativeSession &&
             RoutingDraft is not null && (activeServer ?? SelectedServer) is not null;
         RoutingApply.ToolTip = backgroundUnavailable ? "Откройте Linkway с теми же правами, что и фоновый VPN."
-            : session?.Core == CoreKind.SingBox ? "Отключите sing-box перед применением профиля."
+            : AlternativeSession ? "Отключите VPN перед применением профиля."
             : (activeServer ?? SelectedServer) is null ? "Выберите основной сервер в разделе «Подключение»." : null;
         RoutingDeleteProfile.IsEnabled = routing.Profiles.Length > 1 && RoutingDraft?.Id != routing.Active?.Id;
         var draft = RoutingDraft;
@@ -212,7 +212,7 @@ public partial class MainWindow
 
     private async void ApplyRoutingProfile(object sender, RoutedEventArgs e) => await RunAsync(async () =>
     {
-        if (backgroundUnavailable || session?.Core == CoreKind.SingBox || RoutingDraft is not { } draft)
+        if (backgroundUnavailable || AlternativeSession || RoutingDraft is not { } draft)
             return;
         draft = RoutingProfiles.Validate(draft);
         var updated = routing with { Active = draft };
@@ -223,7 +223,9 @@ public partial class MainWindow
         }
         else if (SelectedServer is { } selected)
         {
-            if (SelectedCore == CoreKind.SingBox)
+            if (SelectedCore == CoreKind.Xray)
+                _ = XrayConfig.Build(SessionConfiguration(selected, draft), 1, 2);
+            else if (SelectedCore == CoreKind.SingBox)
                 _ = SingBoxConfig.Build(SessionConfiguration(selected, draft), 1, 2, "");
             else
             {
@@ -318,7 +320,9 @@ public partial class MainWindow
             string? selection = (RoutingConnectionList.SelectedItem as ActiveConnection)?.Id;
             RoutingConnectionList.ItemsSource = connections;
             RoutingConnectionList.SelectedItem = connections.FirstOrDefault(item => item.Id == selection);
-            RoutingMonitorStatus.Text = connections.Length == 0 ? "У Mihomo сейчас нет активных соединений." : $"Соединений: {connections.Length}";
+            RoutingMonitorStatus.Text = core.Core == CoreKind.Xray
+                ? "Xray предоставляет общий объём трафика. Монитор отдельных соединений пока недоступен."
+                : connections.Length == 0 ? "Сейчас нет активных соединений." : $"Соединений: {connections.Length}";
         }
         catch (Exception) when (closing || session != core) { }
         catch (Exception)

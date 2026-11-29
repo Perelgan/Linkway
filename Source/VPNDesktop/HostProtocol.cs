@@ -8,7 +8,7 @@ using System.Text.Json;
 
 namespace VPNDesktop;
 
-internal enum CoreKind { Mihomo, SingBox }
+internal enum CoreKind { Mihomo, SingBox, Xray }
 
 internal sealed record HostedSource(Profile Profile, long? CabinetPlan)
 {

@@ -57,7 +57,10 @@ internal static class SingBoxRouting
         var output = new List<object>();
         foreach (var (tag, server) in plan.Servers)
         {
-            var proxy = SingBoxConfig.ReadOutbound(server.Source.Content, server.Node);
+            var proxy = ProxyParameters.Read(server.Source.Content, server.Node);
+            if (proxy.TryGetValue("transport", out var transport) &&
+                System.Text.Json.JsonSerializer.SerializeToElement(transport).GetProperty("type").GetString() == "xhttp")
+                throw Unsupported("транспорт XHTTP");
             proxy["tag"] = tag;
             proxy["domain_resolver"] = "bootstrap";
             output.Add(proxy);

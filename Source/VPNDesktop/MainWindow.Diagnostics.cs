@@ -160,6 +160,8 @@ public partial class MainWindow
         ServerTrafficList.ItemsSource ??= serverTrafficRows;
         UpdateRows(appTrafficRows, appTraffic.Values);
         UpdateRows(serverTrafficRows, serverTraffic.Values);
+        AppTrafficEmpty.Text = session?.Core == CoreKind.Xray ?
+            "Xray пока предоставляет только общий объём трафика." : "Пока нет данных";
         AppTrafficEmpty.Visibility = appTrafficRows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         ServerTrafficEmpty.Visibility = serverTrafficRows.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
 

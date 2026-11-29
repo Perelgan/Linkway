@@ -8,13 +8,20 @@ namespace VPNDesktop;
 
 public partial class MainWindow
 {
-    private CoreKind SelectedCore => clientSettings.Core == CoreKind.SingBox ? CoreKind.SingBox : CoreKind.Mihomo;
+    private CoreKind SelectedCore => Enum.IsDefined(clientSettings.Core) ? clientSettings.Core : CoreKind.Mihomo;
+    private bool AlternativeSession => session is { Core: not CoreKind.Mihomo };
+    private static string CoreName(CoreKind core) => core switch
+    {
+        CoreKind.SingBox => "sing-box",
+        CoreKind.Xray => "Xray",
+        _ => "Mihomo"
+    };
 
     private async void ConnectionCoreChanged(object sender, SelectionChangedEventArgs e)
     {
         if (!settingsInitialized || busy || closing || session is not null)
             return;
-        var selected = ConnectionCore.SelectedIndex == 1 ? CoreKind.SingBox : CoreKind.Mihomo;
+        var selected = (CoreKind)Math.Clamp(ConnectionCore.SelectedIndex, 0, 2);
         if (selected == SelectedCore)
             return;
         await RunAsync(() =>
@@ -27,7 +34,7 @@ public partial class MainWindow
                 ResetConnectionHealth();
                 Message.Text = "";
             }
-            finally { ConnectionCore.SelectedIndex = SelectedCore == CoreKind.SingBox ? 1 : 0; }
+            finally { ConnectionCore.SelectedIndex = (int)SelectedCore; }
             return Task.CompletedTask;
         });
     }

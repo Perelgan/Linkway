@@ -1110,7 +1110,7 @@
                                     HorizontalAlignment="Right" Click="AddRuleFromConnection" AutomationProperties.Name="Создать правило из соединения"/>
                             <TextBlock x:Name="RoutingMonitorStatus" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="4,8,0,8"/>
                             <ListBox x:Name="RoutingConnectionList" Style="{StaticResource RouteList}" ItemContainerStyle="{StaticResource RouteRow}"
-                                     MaxHeight="465" SelectionChanged="RoutingConnectionChanged" AutomationProperties.Name="Активные соединения Mihomo">
+                                     MaxHeight="465" SelectionChanged="RoutingConnectionChanged" AutomationProperties.Name="Активные соединения">
                                 <ListBox.ItemTemplate>
                                     <DataTemplate>
                                         <StackPanel>
@@ -1227,7 +1227,7 @@
                                         </ListBox>
                                     </StackPanel>
                                 </Grid>
-                                <TextBlock Margin="0,8,0,0" Text="Разбивка учитывает соединения, которые Mihomo успел показать при опросе." TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
+                                <TextBlock Margin="0,8,0,0" Text="Разбивка по приложениям зависит от данных, которые предоставляет выбранное ядро." TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource Card}" Margin="0,0,0,15">
@@ -1266,6 +1266,7 @@
                                           AutomationProperties.Name="Ядро подключения" Margin="0,0,0,8">
                                     <ComboBoxItem Content="Mihomo" IsSelected="True"/>
                                     <ComboBoxItem Content="sing-box"/>
+                                    <ComboBoxItem Content="Xray"/>
                                 </ComboBox>
                                 <TextBlock x:Name="ConnectionCoreNote" Visibility="Collapsed" TextWrapping="Wrap"
                                            Foreground="{DynamicResource Muted}" Margin="0,0,0,10"/>

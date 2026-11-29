@@ -128,7 +128,7 @@ public partial class MainWindow
         {
             SubscriptionChoices = [.. remaining, new(key, row.Name, selection.Destination, selection.Target)]
         }, SelectedRoutingRuleIndex);
-        Message.Text = session?.Core == CoreKind.SingBox
+        Message.Text = AlternativeSession
             ? $"Маршрут для «{row.Name}» сохранён. Переподключите VPN."
             : $"Маршрут для «{row.Name}» сохранён. Нажмите «Применить».";
     });
