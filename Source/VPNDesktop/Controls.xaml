@@ -640,7 +640,7 @@
                             </ToggleButton>
                             <local:SettingsReveal x:Name="SectionReveal" IsOpen="{TemplateBinding IsExpanded}"
                                                   IsEnabled="{TemplateBinding IsExpanded}">
-                                <ContentPresenter Margin="20,0,20,20" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+                                <ContentPresenter Margin="20,16,20,20" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
                             </local:SettingsReveal>
                         </StackPanel>
                     </Border>
