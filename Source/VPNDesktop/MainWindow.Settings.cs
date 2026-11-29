@@ -131,6 +131,8 @@ public partial class MainWindow
     {
         if (release.Version.DisplayName == GitHubUpdates.InstalledRelease.DisplayName)
             return $"Сборка {release.Version.DisplayName} уже установлена. Нажмите «Проверить обновления», чтобы обновить список.";
+        if (App.IsMachineInstallation && !HostProtocol.Elevated)
+            return "Linkway установлен для всех пользователей. Для обновления запустите клиент от имени администратора.";
         if ((session is not null || killSwitch || backgroundUnavailable) && !SupportsBackgroundSession(release))
             return clientSettings.ExperimentalUpdates
                 ? "Для установки при активном VPN выберите beta.17 или новее."

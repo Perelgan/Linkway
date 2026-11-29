@@ -11,7 +11,7 @@ internal static class SingBoxInstallation
     private const string Variant = "sing-box-" + Version + "-windows-amd64";
     private const string ArchiveHash = "99185d75d314a07dbba4a130c8ad986cbeb629a07927975636b341ca61f991df";
     private const string ExecutableHash = "8F30682EE198855440D2A7FE070D5D3653793B2D01BB8C85EEA88F93BBE7C8B9";
-    private static string Root => Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "Cores", Variant));
+    private static string Root => Path.Combine(ProfileStore.DirectoryPath, "Cores", Variant);
     public static string Executable => Path.Combine(Root, ExecutableName);
 
     public static async Task InstallAsync(CancellationToken token)

@@ -48,12 +48,13 @@ if ($version -notmatch '^(?<major>\d+)\.(?<minor>\d+)(?:\.(?<patch>\d+))?(?:-bet
     throw 'Unexpected Linkway product version.'
 }
 $numeric = '{0}.{1}.{2}.{3}' -f $Matches.major, $Matches.minor, ([int] $Matches.patch), ([int] $Matches.beta)
+$sizeKib = [long] [Math]::Ceiling(($manifest.Files | Measure-Object -Property Size -Sum).Sum / 1KB)
 $installer = Join-Path $out "$($AppName.Replace(' ', '-'))-Setup-$version-win-x64.exe"
 $temp = Join-Path $out ('.installer-files-' + [Guid]::NewGuid().ToString('N') + '.nsh')
 try {
     Set-Content -LiteralPath $temp -Value $deletions -Encoding UTF8
     $compilerArgs = @('/V2', '/INPUTCHARSET', 'UTF8', "/DAPP_NAME=$AppName", "/DAPP_VERSION=$version",
-        "/DFILE_VERSION=$numeric", "/DSETUP_FILE=$installer", "/DBUNDLE_DIR=$bundle", "/DUNINSTALL_FILES=$temp",
+        "/DFILE_VERSION=$numeric", "/DSIZE_KIB=$sizeKib", "/DSETUP_FILE=$installer", "/DBUNDLE_DIR=$bundle", "/DUNINSTALL_FILES=$temp",
         "/DCHECK_STATE=$(Join-Path $PSScriptRoot 'Installer/Check-InstallState.ps1')", (Join-Path $PSScriptRoot 'Installer/Linkway.nsi'))
     & $Compiler @compilerArgs
     if ($LASTEXITCODE -ne 0) { throw 'NSIS compilation failed.' }

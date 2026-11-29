@@ -1,17 +1,32 @@
 Unicode True
-RequestExecutionLevel user
-SetCompressor /SOLID lzma
+SetCompressor zlib
 
 !include "MUI2.nsh"
 !include "x64.nsh"
+!include "Sections.nsh"
 !ifndef APP_NAME
   !define APP_NAME "Linkway"
 !endif
 !define APP_KEY "Software\Microsoft\Windows\CurrentVersion\Uninstall\${APP_NAME}"
+!define MULTIUSER_EXECUTIONLEVEL Highest
+!define MULTIUSER_MUI
+!define MULTIUSER_USE_PROGRAMFILES64
+!define MULTIUSER_INSTALLMODE_COMMANDLINE
+!define MULTIUSER_INSTALLMODE_DEFAULT_CURRENTUSER
+!define MULTIUSER_INSTALLMODE_DEFAULT_REGISTRY_KEY "${APP_KEY}"
+!define MULTIUSER_INSTALLMODE_DEFAULT_REGISTRY_VALUENAME "InstallLocation"
+!define MULTIUSER_INSTALLMODE_INSTDIR "${APP_NAME}"
+!define MULTIUSER_INSTALLMODE_INSTDIR_REGISTRY_KEY "${APP_KEY}"
+!define MULTIUSER_INSTALLMODE_INSTDIR_REGISTRY_VALUENAME "InstallLocation"
+!define MULTIUSER_INSTALLMODE_FUNCTION LoadShortcutChoices
+!define MULTIUSER_INIT_TEXT_ALLUSERSNOTPOSSIBLE "Для установки Linkway для всех пользователей нужны права администратора."
+!include "MultiUser.nsh"
+
+Var OriginalDirectory
+Var RegisteredDirectory
 
 Name "${APP_NAME}"
 OutFile "${SETUP_FILE}"
-InstallDir "$LOCALAPPDATA\Programs\${APP_NAME}"
 Icon "..\VPNDesktop\Assets\Linkway.ico"
 UninstallIcon "..\VPNDesktop\Assets\Linkway.ico"
 VIProductVersion "${FILE_VERSION}"
@@ -22,9 +37,14 @@ VIAddVersionKey "ProductVersion" "${APP_VERSION}"
 VIAddVersionKey "LegalCopyright" "Perelgan"
 
 !insertmacro MUI_PAGE_WELCOME
+!insertmacro MULTIUSER_PAGE_INSTALLMODE
+!define MUI_PAGE_CUSTOMFUNCTION_LEAVE DirectorySelected
+!insertmacro MUI_PAGE_DIRECTORY
+!insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_INSTFILES
 !define MUI_FINISHPAGE_RUN "$INSTDIR\VPNDesktop.exe"
 !define MUI_FINISHPAGE_RUN_NOTCHECKED
+!define MUI_FINISHPAGE_RUN_FUNCTION LaunchLinkway
 !insertmacro MUI_PAGE_FINISH
 !insertmacro MUI_UNPAGE_CONFIRM
 !insertmacro MUI_UNPAGE_INSTFILES
@@ -35,12 +55,18 @@ VIAddVersionKey "LegalCopyright" "Perelgan"
     File "/oname=$PLUGINSDIR\Check-InstallState.ps1" "${CHECK_STATE}"
     System::Call 'Kernel32::SetEnvironmentVariableW(w "LINKWAY_SETUP_UNINSTALL", w "${Uninstall}")'
     System::Call 'Kernel32::SetEnvironmentVariableW(w "LINKWAY_SETUP_LAUNCHER", w "$INSTDIR\VPNDesktop.exe")'
+    System::Call 'Kernel32::SetEnvironmentVariableW(w "LINKWAY_SETUP_DIRECTORY", w "$INSTDIR")'
+    System::Call 'Kernel32::SetEnvironmentVariableW(w "LINKWAY_SETUP_REGISTERED", w "$RegisteredDirectory")'
+    System::Call 'Kernel32::SetEnvironmentVariableW(w "LINKWAY_SETUP_SCOPE", w "$MultiUser.InstallMode")'
     nsExec::ExecToStack /TIMEOUT=15000 '"$SYSDIR\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "$PLUGINSDIR\Check-InstallState.ps1"'
     Pop $0
     Pop $1
     StrCmp $0 "0" done
     StrCmp $0 "10" running
     StrCmp $0 "11" startup
+    StrCmp $0 "13" directory
+    StrCmp $0 "14" permissions
+    StrCpy $0 12
     MessageBox MB_OK|MB_ICONSTOP "Не удалось проверить, работает ли Linkway." /SD IDOK
     Goto stop
   running:
@@ -48,24 +74,47 @@ VIAddVersionKey "LegalCopyright" "Perelgan"
     Goto stop
   startup:
     MessageBox MB_OK|MB_ICONEXCLAMATION "В Linkway отключите подключение VPN при входе в Windows и повторите удаление." /SD IDOK
+    Goto stop
+  directory:
+    MessageBox MB_OK|MB_ICONEXCLAMATION "Выберите отдельную пустую папку на локальном диске. Чтобы перенести установленный Linkway, сначала удалите его." /SD IDOK
+    Goto stop
+  permissions:
+    MessageBox MB_OK|MB_ICONSTOP "Для установки для всех пользователей выберите папку на диске NTFS, доступную для изменения только администраторам. Можно использовать папку по умолчанию в Program Files." /SD IDOK
   stop:
-    SetErrorLevel 2
+    SetErrorLevel $0
     Abort
   done:
 !macroend
 
 Function .onInit
-    SetShellVarContext current
     ${IfNot} ${RunningX64}
         MessageBox MB_OK|MB_ICONSTOP "Для Linkway требуется Windows x64." /SD IDOK
         SetErrorLevel 2
         Abort
     ${EndIf}
     SetRegView 64
-    StrCpy $INSTDIR "$LOCALAPPDATA\Programs\${APP_NAME}"
+    StrCpy $OriginalDirectory $INSTDIR
+    !insertmacro MULTIUSER_INIT
+    StrCmp $OriginalDirectory "" ready
+    StrCpy $INSTDIR $OriginalDirectory
+  ready:
 FunctionEnd
 
 Section "Linkway"
+    SectionIn RO
+    Call NormalizeDirectory
+    ReadRegStr $RegisteredDirectory SHCTX "${APP_KEY}" "InstallLocation"
+    ReadRegStr $0 HKCU "${APP_KEY}" "InstallLocation"
+    ReadRegStr $1 HKLM "${APP_KEY}" "InstallLocation"
+    ${If} $MultiUser.InstallMode == "AllUsers"
+        StrCpy $1 $0
+    ${EndIf}
+    ${If} $1 != ""
+    ${AndIf} $1 == $INSTDIR
+        MessageBox MB_OK|MB_ICONSTOP "Эта папка используется установкой Linkway с другим набором пользователей." /SD IDOK
+        SetErrorLevel 2
+        Abort
+    ${EndIf}
     !insertmacro CheckState 0
     SetOutPath "$INSTDIR"
     SetOverwrite on
@@ -74,18 +123,19 @@ Section "Linkway"
     IfErrors failed
     WriteUninstaller "$INSTDIR\Uninstall.exe"
     IfErrors failed
-    CreateShortcut "$SMPROGRAMS\${APP_NAME}.lnk" "$INSTDIR\VPNDesktop.exe"
+    WriteRegStr SHCTX "${APP_KEY}" "DisplayName" "${APP_NAME}"
+    WriteRegStr SHCTX "${APP_KEY}" "DisplayVersion" "${APP_VERSION}"
+    WriteRegStr SHCTX "${APP_KEY}" "Publisher" "Perelgan"
+    WriteRegStr SHCTX "${APP_KEY}" "DisplayIcon" "$INSTDIR\VPNDesktop.exe"
+    WriteRegStr SHCTX "${APP_KEY}" "InstallLocation" "$INSTDIR"
+    WriteRegStr SHCTX "${APP_KEY}" "UninstallString" '$\"$INSTDIR\Uninstall.exe$\"'
+    WriteRegStr SHCTX "${APP_KEY}" "QuietUninstallString" '$\"$INSTDIR\Uninstall.exe$\" /S'
+    WriteRegDWORD SHCTX "${APP_KEY}" "EstimatedSize" ${SIZE_KIB}
+    WriteRegDWORD SHCTX "${APP_KEY}" "NoModify" 1
+    WriteRegDWORD SHCTX "${APP_KEY}" "NoRepair" 1
     IfErrors failed
-    WriteRegStr HKCU "${APP_KEY}" "DisplayName" "${APP_NAME}"
-    WriteRegStr HKCU "${APP_KEY}" "DisplayVersion" "${APP_VERSION}"
-    WriteRegStr HKCU "${APP_KEY}" "Publisher" "Perelgan"
-    WriteRegStr HKCU "${APP_KEY}" "DisplayIcon" "$INSTDIR\VPNDesktop.exe"
-    WriteRegStr HKCU "${APP_KEY}" "InstallLocation" "$INSTDIR"
-    WriteRegStr HKCU "${APP_KEY}" "UninstallString" '$\"$INSTDIR\Uninstall.exe$\"'
-    WriteRegStr HKCU "${APP_KEY}" "QuietUninstallString" '$\"$INSTDIR\Uninstall.exe$\" /S'
-    WriteRegDWORD HKCU "${APP_KEY}" "NoModify" 1
-    WriteRegDWORD HKCU "${APP_KEY}" "NoRepair" 1
-    IfErrors failed
+    Delete "$SMPROGRAMS\${APP_NAME}.lnk"
+    Delete "$DESKTOP\${APP_NAME}.lnk"
     Goto complete
   failed:
     MessageBox MB_OK|MB_ICONSTOP "Не удалось установить Linkway. Закройте приложение и повторите установку." /SD IDOK
@@ -94,13 +144,69 @@ Section "Linkway"
   complete:
 SectionEnd
 
+Section "Ярлык в меню Пуск" SecStartMenu
+    CreateShortcut "$SMPROGRAMS\${APP_NAME}.lnk" "$INSTDIR\VPNDesktop.exe"
+SectionEnd
+
+Section /o "Ярлык на рабочем столе" SecDesktop
+    CreateShortcut "$DESKTOP\${APP_NAME}.lnk" "$INSTDIR\VPNDesktop.exe"
+SectionEnd
+
+Function DirectorySelected
+    Call NormalizeDirectory
+    ReadRegStr $RegisteredDirectory SHCTX "${APP_KEY}" "InstallLocation"
+    !insertmacro CheckState 0
+FunctionEnd
+
+Function NormalizeDirectory
+    System::Call 'Kernel32::GetFullPathNameW(w "$INSTDIR", i ${NSIS_MAX_STRLEN}, w .r0, p 0) i .r1'
+    ${If} $1 > 0
+    ${AndIf} $1 < ${NSIS_MAX_STRLEN}
+        StrCpy $INSTDIR $0
+    ${EndIf}
+    StrCpy $0 $INSTDIR 1 -1
+    ${If} $0 == "\"
+        StrCpy $INSTDIR $INSTDIR -1
+    ${EndIf}
+FunctionEnd
+
+Function LoadShortcutChoices
+    ReadRegStr $0 SHCTX "${APP_KEY}" "InstallLocation"
+    ${If} $0 == ""
+    ${OrIf} ${FileExists} "$SMPROGRAMS\${APP_NAME}.lnk"
+        !insertmacro SelectSection ${SecStartMenu}
+    ${Else}
+        !insertmacro UnselectSection ${SecStartMenu}
+    ${EndIf}
+    ${If} ${FileExists} "$DESKTOP\${APP_NAME}.lnk"
+        !insertmacro SelectSection ${SecDesktop}
+    ${Else}
+        !insertmacro UnselectSection ${SecDesktop}
+    ${EndIf}
+FunctionEnd
+
+Function LaunchLinkway
+    ExecShell "open" "$WINDIR\explorer.exe" '$\"$INSTDIR\VPNDesktop.exe$\"' SW_SHOWNORMAL
+FunctionEnd
+
 Function un.onInit
-    SetShellVarContext current
     SetRegView 64
-    StrCmp $INSTDIR "$LOCALAPPDATA\Programs\${APP_NAME}" safe
-    SetErrorLevel 2
-    Abort
-  safe:
+    StrCpy $OriginalDirectory $INSTDIR
+    !insertmacro MULTIUSER_UNINIT
+    ReadRegStr $0 HKCU "${APP_KEY}" "InstallLocation"
+    ${If} $0 == $OriginalDirectory
+        Call un.MultiUser.InstallMode.CurrentUser
+    ${Else}
+        Call un.MultiUser.InstallMode.AllUsers
+    ${EndIf}
+    ReadRegStr $RegisteredDirectory SHCTX "${APP_KEY}" "InstallLocation"
+    ${If} $RegisteredDirectory == ""
+    ${OrIf} $RegisteredDirectory != $OriginalDirectory
+        MessageBox MB_OK|MB_ICONSTOP "Для удаления Linkway запустите удаление из списка установленных приложений. Для общей установки нужны права администратора." /SD IDOK
+        SetErrorLevel 2
+        Abort
+    ${EndIf}
+    StrCpy $INSTDIR $OriginalDirectory
 FunctionEnd
 
 Section "Uninstall"
@@ -110,7 +216,8 @@ Section "Uninstall"
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "VPNDesktop"
     !include "${UNINSTALL_FILES}"
     Delete "$SMPROGRAMS\${APP_NAME}.lnk"
-    DeleteRegKey HKCU "${APP_KEY}"
+    Delete "$DESKTOP\${APP_NAME}.lnk"
+    DeleteRegKey SHCTX "${APP_KEY}"
     Delete "$INSTDIR\Uninstall.exe"
     RMDir "$INSTDIR"
 SectionEnd

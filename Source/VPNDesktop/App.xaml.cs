@@ -7,7 +7,14 @@ namespace VPNDesktop;
 
 public partial class App : Application
 {
+    private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Linkway";
+    private static readonly Lazy<bool> MachineInstallation = new(() =>
+    {
+        using var entry = OpenInstallationEntry(Registry.LocalMachine);
+        return entry is not null;
+    });
     private Mutex? instance;
+    internal static bool IsMachineInstallation => MachineInstallation.Value;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -47,20 +54,32 @@ public partial class App : Application
         }
     }
 
-    private static void UpdateInstalledVersion()
+    private static RegistryKey? OpenInstallationEntry(RegistryKey root, bool writable = false)
     {
         try
         {
-            using var entry = Registry.CurrentUser.OpenSubKey(
-                @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Linkway", writable: true);
+            var entry = root.OpenSubKey(UninstallKey, writable);
             string installation = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..")));
             if (entry?.GetValue("InstallLocation") is string location &&
                 string.Equals(Path.TrimEndingDirectorySeparator(location), installation, StringComparison.OrdinalIgnoreCase))
-            {
-                string version = GitHubUpdates.InstalledRelease.ToString();
-                if (!Equals(entry.GetValue("DisplayVersion"), version))
-                    entry.SetValue("DisplayVersion", version);
-            }
+                return entry;
+            entry?.Dispose();
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
+        return null;
+    }
+
+    private static void UpdateInstalledVersion()
+    {
+        bool machine = IsMachineInstallation;
+        if (machine && !HostProtocol.Elevated)
+            return;
+        try
+        {
+            using var entry = OpenInstallationEntry(machine ? Registry.LocalMachine : Registry.CurrentUser, writable: true);
+            string version = GitHubUpdates.InstalledRelease.ToString();
+            if (entry is not null && !Equals(entry.GetValue("DisplayVersion"), version))
+                entry.SetValue("DisplayVersion", version);
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
     }
