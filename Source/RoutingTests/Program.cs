@@ -68,10 +68,18 @@ try
             ["1.4-beta.18", "1.4", "1.4-beta.19", "1.4-beta.20", "1.4-beta.21",
              "1.4-beta.22", "1.4-beta.23", "1.4-beta.24", "1.4-beta.25", "1.4-beta.100"]) &&
         UpdateVersion.Parse("v1.5")?.ToString() == "1.5" &&
-        UpdateVersion.Parse("1.5")!.CompareTo(UpdateVersion.Parse("1.5-beta.1")) > 0 &&
         UpdateVersion.Parse("1.3.2")?.DisplayName == "1.3 · архив 3" &&
         UpdateVersion.Parse("1.3.3")?.DisplayName == "1.3",
         "Published releases have distinct two-component labels and are ordered by beta number around the stable launch");
+    var releases15 = JsonSerializer.SerializeToElement(new[]
+    {
+        Release("1.5-beta.1", prerelease: true), Release("1.5.0"),
+        Release("1.5-beta.10", prerelease: true)
+    });
+    Require(GitHubUpdates.OrderReleases(GitHubUpdates.ReadReleases(releases15, true)).Select(build => build.Tag)
+            .SequenceEqual(["v1.5-beta.10", "v1.5-beta.1", "v1.5.0"]) &&
+        GitHubUpdates.ReadReleases(releases15, false).Single().Tag == "v1.5.0",
+        "The 1.5 experimental series follows the stable release without changing the stable channel");
     var compatible = JsonSerializer.SerializeToElement(new[]
     {
         Release("1.4.5-beta.24", prerelease: true), Release("1.4-beta.24", prerelease: true),

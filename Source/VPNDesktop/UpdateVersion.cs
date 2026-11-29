@@ -71,6 +71,13 @@ internal sealed partial record UpdateVersion(Version Number, string? Prerelease)
         int patch = Math.Max(Number.Build, 0).CompareTo(Math.Max(other.Number.Build, 0));
         if (patch != 0)
             return patch;
+        if (Number is { Major: 1, Minor: 5, Build: <= 0 })
+        {
+            // The 1.5 experimental builds were published after stable 1.5.
+            int order = Series15Order().CompareTo(other.Series15Order());
+            if (order != 0)
+                return order;
+        }
         if (Prerelease == other.Prerelease)
             return other.Number.Build.CompareTo(Number.Build);
         if (Prerelease is null || other.Prerelease is null)
@@ -95,6 +102,8 @@ internal sealed partial record UpdateVersion(Version Number, string? Prerelease)
 
     private long Series14Order() => BetaNumber is { } beta ? 2L * beta
         : Prerelease is null ? 2L * LastBetaBeforeStable14 + 1 : -1;
+
+    private long Series15Order() => BetaNumber is { } beta ? beta + 1L : Prerelease is null ? 0 : -1;
 
     public override string ToString()
     {
