@@ -7,7 +7,7 @@ using VPNDesktop;
 
 internal static class HostedSessionChecks
 {
-    public static async Task RunAsync(string scratch, Profile first, Profile second, CancellationToken token, string? singBox = null)
+    public static async Task RunAsync(string scratch, Profile first, Profile second, CancellationToken token, string? singBox = null, string? xrayDirectory = null)
     {
         string pipeName = "Linkway.Host.Test." + Guid.NewGuid().ToString("N");
         string runtime = Path.Combine(scratch, "background-runtime");
@@ -23,6 +23,8 @@ internal static class HostedSessionChecks
         {
             if (singBox is not null)
                 await VerifySingBoxAsync(singBox);
+            if (xrayDirectory is not null)
+                await VerifyXrayAsync(xrayDirectory);
 
             using (var refused = await OpenAsync(new("start", config)))
             {
@@ -98,6 +100,9 @@ internal static class HostedSessionChecks
             await host.WaitAsync(token);
             if (singBox is not null)
                 File.Delete(Path.Combine(runtime, SingBoxInstallation.ExecutableName));
+            if (xrayDirectory is not null)
+                foreach (string name in new[] { "xray.exe", "geoip.dat", "geosite.dat", "wintun.dll" })
+                    File.Delete(Path.Combine(runtime, name));
         }
         if (systemProxy != 0 || Directory.EnumerateDirectories(runtime, "session-*").Any())
             throw new InvalidOperationException("Explicit disconnect did not clean up the background VPN.");
@@ -194,6 +199,41 @@ internal static class HostedSessionChecks
                     throw new InvalidOperationException("Guarded TUN did not recover.");
                 _ = await SendAsync<HostedStatus>(new("stop", Flag: true));
             }
+        }
+
+        async Task VerifyXrayAsync(string directory)
+        {
+            foreach (string name in new[] { "xray.exe", "geoip.dat", "geosite.dat", "wintun.dll" })
+                File.Copy(Path.Combine(directory, name), Path.Combine(runtime, name));
+            var experimental = config with
+            {
+                Core = CoreKind.Xray,
+                Routing = RoutingProfile.Create("Xray background fixture") with
+                {
+                    Rules = [new(RouteMatch.Domain, "background.test", RouteProtocol.Any, new(RouteKind.Main)),
+                        new(RouteMatch.Address, "127.0.0.1", RouteProtocol.Any, new(RouteKind.Direct))]
+                }
+            };
+            HostedAttachment result;
+            using (var pipe = await OpenAsync(new("start-xray", experimental)))
+                result = await CommitAsync<HostedAttachment>(pipe, confirm: true);
+            if (result.Connection is not { Core: CoreKind.Xray, Tun: false } connection || systemProxy != connection.Port)
+                throw new InvalidOperationException("The host did not activate Xray with its own protected proxy.");
+            using var browser = new HttpClient(new HttpClientHandler { Proxy = connection.LocalProxy!.Proxy(connection.Port) });
+            browser.DefaultRequestHeaders.Add("Proxy-Authorization", connection.LocalProxy!.Authorization);
+            int directPort = ServerEndpoint.Read(second.Content)[second.Nodes[0].Name].Port;
+            if (await browser.GetStringAsync("http://background.test/", token) != "primary" ||
+                await browser.GetStringAsync($"http://127.0.0.1:{directPort}/", token) != "secondary")
+                throw new InvalidOperationException("Xray did not preserve VPN and direct routing.");
+            var restored = await SendAsync<HostedAttachment>(new("attach"));
+            if (restored.Connection?.Started != connection.Started || restored.Connection.LocalProxy != experimental.LocalProxy)
+                throw new InvalidOperationException("Reattaching Xray lost its identity or proxy credentials.");
+            var traffic = await SendAsync<(long Download, long Upload, ActiveConnection[] Connections)>(new("traffic"));
+            if (traffic.Download <= 0) throw new InvalidOperationException("Xray traffic counters remained empty.");
+            _ = await SendAsync<HostedStatus>(new("stop", Flag: true));
+            if (systemProxy != 0 || Directory.EnumerateFiles(runtime, "xray-*.json").Any())
+                throw new InvalidOperationException("Stopping Xray did not restore the proxy or remove its session config.");
+            Console.WriteLine("PASS Xray background session: authenticated proxy, VPN/direct routing, counters, reattachment and disconnect cleanup");
         }
 
         async Task<T> SendAsync<T>(HostRequest request)

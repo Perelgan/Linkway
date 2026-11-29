@@ -42,9 +42,10 @@ public partial class MainWindow
                 var attached = await VpnSessionClient.AttachAsync(lifetime.Token);
                 if (attached.Connection?.LocalProxy != clientSettings.LocalProxy)
                 {
+                    var reconnectServer = activeServer;
                     Message.Text = "Переподключаем VPN с новым обязательным паролем локального прокси…";
                     await StopAsync();
-                    await ConnectSelectedAsync();
+                    await ConnectServerAsync(reconnectServer);
                 }
                 else Message.Text = "Фоновое подключение VPN активно.";
             }

@@ -210,8 +210,9 @@ try
     Profile first = Source("Same name", primary.Port);
     Profile second = Source("Same name", secondary.Port);
     await HostedSessionChecks.RunAsync(scratch, first, second, token,
-        args.Length == 2 && args[0] == "--sing-box" ? args[1] : null);
-    if (args.Length == 2 && args[0] == "--sing-box")
+        args.Length == 2 && args[0] == "--sing-box" ? args[1] : null,
+        args.Length == 2 && args[0] == "--xray" ? args[1] : null);
+    if (args.Length == 2 && args[0] is "--sing-box" or "--xray")
         return;
 
     var serverDisplay = new ServerChoice(first, first.Nodes[0]);

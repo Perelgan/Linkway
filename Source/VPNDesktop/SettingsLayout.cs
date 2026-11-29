@@ -6,14 +6,29 @@ using System.Windows.Media.Animation;
 
 namespace VPNDesktop;
 
-// Each column stacks independently, so closing a section leaves no empty grid row.
+// Sections stack without empty rows; settings can balance cards between columns by height.
 public sealed class SettingsColumns : Panel
 {
+    public static readonly DependencyProperty BalanceColumnsProperty = DependencyProperty.Register(
+        nameof(BalanceColumns), typeof(bool), typeof(SettingsColumns),
+        new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsArrange));
+
+    public bool BalanceColumns { get => (bool)GetValue(BalanceColumnsProperty); set => SetValue(BalanceColumnsProperty, value); }
+
     private const double Gap = 16;
     private int ColumnCount(double width) => width >= 700 ? 2 : 1;
-    private static int PickColumn(UIElement child, int index, int columns) => columns == 1 ? 0
-        : child.ReadLocalValue(Grid.ColumnProperty) == DependencyProperty.UnsetValue ? index % columns
-        : Math.Clamp(Grid.GetColumn(child), 0, columns - 1);
+    private int PickColumn(UIElement child, int index, double[] heights)
+    {
+        int columns = heights.Length;
+        if (columns == 1) return 0;
+        if (child.ReadLocalValue(Grid.ColumnProperty) != DependencyProperty.UnsetValue)
+            return Math.Clamp(Grid.GetColumn(child), 0, columns - 1);
+        if (!BalanceColumns) return index % columns;
+        int shortest = 0;
+        for (int column = 1; column < columns; column++)
+            if (heights[column] < heights[shortest]) shortest = column;
+        return shortest;
+    }
 
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -26,7 +41,7 @@ public sealed class SettingsColumns : Panel
             UIElement child = InternalChildren[index];
             if (child.Visibility == Visibility.Collapsed) continue;
             child.Measure(new Size(width, double.PositiveInfinity));
-            heights[PickColumn(child, visibleIndex++, columns)] += child.DesiredSize.Height + Gap;
+            heights[PickColumn(child, visibleIndex++, heights)] += child.DesiredSize.Height + Gap;
         }
         return new Size(availableSize.Width, Math.Max(0, heights.Max() - Gap));
     }
@@ -41,7 +56,7 @@ public sealed class SettingsColumns : Panel
         {
             UIElement child = InternalChildren[index];
             if (child.Visibility == Visibility.Collapsed) continue;
-            int column = PickColumn(child, visibleIndex++, columns);
+            int column = PickColumn(child, visibleIndex++, heights);
             child.Arrange(new Rect(column * (width + Gap), heights[column], width, child.DesiredSize.Height));
             heights[column] += child.DesiredSize.Height + Gap;
         }

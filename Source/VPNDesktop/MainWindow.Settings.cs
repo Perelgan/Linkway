@@ -247,6 +247,8 @@ public partial class MainWindow
             catch (Exception)
             {
                 Message.Text = "Не удалось сохранить канал обновлений на диск.";
+                (clientSettings.ExperimentalUpdates ? ExperimentalUpdates : StableUpdates).IsChecked = true;
+                return;
             }
             clientSettings = updated;
         }

@@ -77,6 +77,7 @@ internal static class UiSmoke
                 VerifyCoreVersionSection(window);
                 VerifyDnsEditors(window);
                 VerifyLocalProxyDeveloperControls(window);
+                VerifyReconnectWithoutListSelection(window);
                 CabinetUiFixture.Verify(window);
                 SupportUiFixture.Verify(window);
                 if (screenshotDirectory is not null)
@@ -111,17 +112,14 @@ internal static class UiSmoke
             if (second.X <= first.X + sections[0].ActualWidth || Math.Abs(second.Y - first.Y) > 1)
                 throw new InvalidOperationException("Settings must occupy two columns at the normal width.");
 
-            double rightTop = sections[3].TranslatePoint(new Point(), columns).Y;
-            double leftTop = sections[2].TranslatePoint(new Point(), columns).Y;
             var header = (System.Windows.Controls.Primitives.ToggleButton)sections[0].Template.FindName("SectionButton", sections[0]);
             var peer = new System.Windows.Automation.Peers.ToggleButtonAutomationPeer(header);
             ((System.Windows.Automation.Provider.IToggleProvider)peer.GetPattern(System.Windows.Automation.Peers.PatternInterface.Toggle)).Toggle();
             Render(layout);
             var reveal = (SettingsReveal)sections[0].Template.FindName("SectionReveal", sections[0]);
-            if (sections[0].IsExpanded || reveal.ActualHeight != 0 || reveal.IsEnabled ||
-                sections[2].TranslatePoint(new Point(), columns).Y >= leftTop ||
-                Math.Abs(sections[3].TranslatePoint(new Point(), columns).Y - rightTop) > 1)
-                throw new InvalidOperationException("A section must collapse without leaving a gap or shifting the other column.");
+            if (sections[0].IsExpanded || reveal.ActualHeight != 0 || reveal.IsEnabled)
+                throw new InvalidOperationException("A collapsed section must hide its content before columns are rebalanced.");
+            VerifyPackedColumns();
 
             var all = (Button)window.FindName("ToggleSettingsSectionsButton");
             var allPeer = new System.Windows.Automation.Peers.ButtonAutomationPeer(all);
@@ -134,6 +132,8 @@ internal static class UiSmoke
             PumpUi(20);
             if (sections.Any(section => !section.IsExpanded) || !Equals(all.Content, "Свернуть все"))
                 throw new InvalidOperationException("Expand all did not update every settings section.");
+            Render(layout);
+            VerifyPackedColumns();
 
             layout.Measure(new Size(790, 765));
             layout.Arrange(new Rect(0, 0, 790, 765));
@@ -145,6 +145,25 @@ internal static class UiSmoke
         foreach (var section in sections)
             section.IsExpanded = section.Name is "ConnectionSection" or "AppearanceSection";
         Render(layout);
+        VerifyPackedColumns();
+        double shortCardsHeight = sections.Skip(1).Sum(section => section.ActualHeight + 16) - 16;
+        if (shortCardsHeight <= sections[0].ActualHeight && sections.Skip(1).Any(section => section.TranslatePoint(new Point(), columns).X < 1))
+            throw new InvalidOperationException("Short settings cards must fill the space beside the tall connection section.");
+
+        void VerifyPackedColumns()
+        {
+            var cards = sections.Select(section => (Section: section, Position: section.TranslatePoint(new Point(), columns))).ToArray();
+            foreach (var column in cards.GroupBy(card => Math.Round(card.Position.X)))
+            {
+                double expectedTop = 0;
+                foreach (var card in column.OrderBy(card => card.Position.Y))
+                {
+                    if (Math.Abs(card.Position.Y - expectedTop) > 1)
+                        throw new InvalidOperationException("Balanced settings cards must not overlap or leave empty rows.");
+                    expectedTop = card.Position.Y + card.Section.ActualHeight + 16;
+                }
+            }
+        }
     }
 
     private static void VerifyPageSections(MainWindow window)
@@ -537,6 +556,30 @@ internal static class UiSmoke
             Render((FrameworkElement)window.Content);
         }
         finally { settings.SetValue(window, original); update.Invoke(window, null); }
+    }
+
+    private static void VerifyReconnectWithoutListSelection(MainWindow window)
+    {
+        var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var nodes = (ListBox)window.FindName("NodesList");
+        object? previous = nodes.SelectedItem;
+        try
+        {
+            nodes.SelectedItem = null;
+            var node = new Node("Active before update", "Http");
+            var profile = new Profile(Guid.NewGuid(), "Detached active source", null, "", [node], node.Name);
+            var connect = typeof(MainWindow).GetMethod("ConnectServerAsync", flags)!;
+            try
+            {
+                ((Task)connect.Invoke(window, new object[] { new ServerChoice(profile, node) })!).GetAwaiter().GetResult();
+                throw new InvalidOperationException("Reconnecting an active server must not silently return when the list has no selection.");
+            }
+            catch (System.IO.IOException error) when (error.Message.Contains("обязательный пароль", StringComparison.Ordinal))
+            {
+                // Reached connection validation without opening a real profile, host, or network session.
+            }
+        }
+        finally { nodes.SelectedItem = previous; }
     }
 
     private static void VerifySubscriptionGroupScrolling(MainWindow window)

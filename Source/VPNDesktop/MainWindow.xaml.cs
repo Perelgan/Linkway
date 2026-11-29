@@ -472,9 +472,11 @@ public partial class MainWindow : Window
         await ConnectSelectedAsync();
     });
 
-    private async Task ConnectSelectedAsync()
+    private Task ConnectSelectedAsync() => ConnectServerAsync(SelectedServer);
+
+    private async Task ConnectServerAsync(ServerChoice? server)
     {
-        if (backgroundUnavailable || session is not null || SelectedServer is not { } server)
+        if (backgroundUnavailable || session is not null || server is null)
             return;
         if (!localProxyCredentialsReady)
             throw new IOException("Не удалось сохранить обязательный пароль локального прокси. Пересоздайте его в режиме разработчика перед подключением.");

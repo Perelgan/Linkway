@@ -952,7 +952,7 @@
                         </DockPanel>
                         <TextBlock x:Name="SettingsLocked" Visibility="Collapsed" Foreground="{DynamicResource Muted}"
                                    Text="Для смены режима или ядра сначала отключите VPN." TextWrapping="Wrap" Margin="0,0,0,13"/>
-                        <local:SettingsColumns x:Name="SettingsSections">
+                        <local:SettingsColumns x:Name="SettingsSections" BalanceColumns="True">
                             <Expander x:Name="ConnectionSection" Style="{StaticResource SettingsSection}"
                                       Header="Подключение и маршрутизация" Tag="Ядро, режим VPN, локальная сеть и Kill Switch" IsExpanded="True"
                                       Expanded="PageSectionChanged" Collapsed="PageSectionChanged">
