@@ -149,7 +149,7 @@ internal static class UiSmoke
     {
         var layout = (FrameworkElement)window.Content;
         foreach (bool light in new[] { false, true })
-        foreach (var (page, count) in new[] { ("Profiles", 2), ("Cabinet", 4), ("Diagnostics", 6) })
+        foreach (var (page, count) in new[] { ("Profiles", 2), ("Cabinet", 3), ("Diagnostics", 6) })
         {
             window.ApplyTheme(light);
             ((RadioButton)window.FindName(page + "Nav")).IsChecked = true;

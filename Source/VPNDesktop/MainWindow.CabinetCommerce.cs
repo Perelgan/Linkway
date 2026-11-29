@@ -58,6 +58,7 @@ public partial class MainWindow
             return;
         var plan = CabinetSelectedPlan;
         bool writable = idle && signedIn && CabinetMutationAllowed;
+        CabinetWalletBody.Visibility = signedIn ? Visibility.Visible : Visibility.Collapsed;
         CabinetWalletRefresh.IsEnabled = CabinetCatalogRefresh.IsEnabled = idle && signedIn;
         CabinetTopUpForm.IsEnabled = writable;
         CabinetTopUpButton.IsEnabled = writable && CabinetPaymentMethod.SelectedItem is CabinetApi.PaymentMethod;

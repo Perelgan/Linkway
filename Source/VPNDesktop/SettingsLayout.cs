@@ -11,6 +11,9 @@ public sealed class SettingsColumns : Panel
 {
     private const double Gap = 16;
     private int ColumnCount(double width) => width >= 700 ? 2 : 1;
+    private static int PickColumn(UIElement child, int index, int columns) => columns == 1 ? 0
+        : child.ReadLocalValue(Grid.ColumnProperty) == DependencyProperty.UnsetValue ? index % columns
+        : Math.Clamp(Grid.GetColumn(child), 0, columns - 1);
 
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -21,7 +24,7 @@ public sealed class SettingsColumns : Panel
         {
             UIElement child = InternalChildren[index];
             child.Measure(new Size(width, double.PositiveInfinity));
-            heights[index % columns] += child.DesiredSize.Height + Gap;
+            heights[PickColumn(child, index, columns)] += child.DesiredSize.Height + Gap;
         }
         return new Size(availableSize.Width, Math.Max(0, heights.Max() - Gap));
     }
@@ -33,8 +36,8 @@ public sealed class SettingsColumns : Panel
         double[] heights = new double[columns];
         for (int index = 0; index < InternalChildren.Count; index++)
         {
-            int column = index % columns;
             UIElement child = InternalChildren[index];
+            int column = PickColumn(child, index, columns);
             child.Arrange(new Rect(column * (width + Gap), heights[column], width, child.DesiredSize.Height));
             heights[column] += child.DesiredSize.Height + Gap;
         }
