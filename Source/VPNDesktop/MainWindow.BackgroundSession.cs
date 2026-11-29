@@ -12,7 +12,8 @@ public partial class MainWindow
         settings ??= clientSettings;
         return new(HostedSource.From(selected.Source), selected.Node.Name, profiles.Select(HostedSource.From).ToArray(),
             profile, settings.Network, settings.DirectLan, TunMode.IsChecked == true,
-            TunMode.IsChecked == true && KillSwitchToggle.IsChecked == true, session?.Core ?? SelectedCore);
+            TunMode.IsChecked == true && KillSwitchToggle.IsChecked == true, session?.Core ?? SelectedCore)
+        { LocalProxy = settings.LocalProxy, ClientExecutable = Environment.ProcessPath };
     }
 
     private async Task ApplyLiveRoutingAsync(VpnSessionClient core, HostedConfiguration configuration, Action save)
@@ -37,7 +38,16 @@ public partial class MainWindow
         {
             await TryAttachAfterFailureAsync();
             if (session is not null)
-                Message.Text = "Фоновое подключение VPN активно.";
+            {
+                var attached = await VpnSessionClient.AttachAsync(lifetime.Token);
+                if (attached.Connection?.LocalProxy != clientSettings.LocalProxy)
+                {
+                    Message.Text = "Переподключаем VPN с новым обязательным паролем локального прокси…";
+                    await StopAsync();
+                    await ConnectSelectedAsync();
+                }
+                else Message.Text = "Фоновое подключение VPN активно.";
+            }
             return;
         }
 

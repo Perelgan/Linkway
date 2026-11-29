@@ -6,6 +6,15 @@ namespace VPNDesktop;
 
 internal static class DnsEndpoint
 {
+    public static Uri Identity(string input)
+    {
+        string normalized = Normalize(input);
+        if (IPAddress.TryParse(normalized, out _)) return new Uri(Compose("udp", normalized, "53", ""));
+        var uri = new Uri(normalized);
+        int port = uri.Port < 0 ? DefaultPort(uri.Scheme) : uri.Port;
+        return new Uri(Compose(uri.Scheme, uri.IdnHost, port.ToString(CultureInfo.InvariantCulture), uri.PathAndQuery));
+    }
+
     public static int DefaultPort(string protocol) => protocol switch
     {
         "udp" or "tcp" => 53,

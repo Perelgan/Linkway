@@ -13,6 +13,7 @@ internal sealed class SingBoxSession(Process process, ProcessJob job, HttpClient
 {
     private readonly CancellationTokenSource groupLifetime = new();
     private Task? groupMonitor;
+    private WindowsKillSwitch? localProxyGuard;
     public bool Exited => process.HasExited;
     public int Port => port;
     public CoreKind Kind => CoreKind.SingBox;
@@ -33,9 +34,12 @@ internal sealed class SingBoxSession(Process process, ProcessJob job, HttpClient
         string path = Path.Combine(runtimeDirectory, "sing-box-" + Guid.NewGuid().ToString("N") + ".json");
         var job = new ProcessJob();
         Process? process = null;
+        WindowsKillSwitch? localGuard = null;
         HttpClient? client = null;
         try
         {
+            if (config.Tun)
+                localGuard = WindowsKillSwitch.ProtectLocalPorts([port, controller], [Environment.ProcessPath!, config.ClientExecutable ?? Environment.ProcessPath!]);
             await File.WriteAllTextAsync(path, payload, token);
             var start = new ProcessStartInfo(executable)
             {
@@ -54,7 +58,7 @@ internal sealed class SingBoxSession(Process process, ProcessJob job, HttpClient
                 BaseAddress = new Uri($"http://127.0.0.1:{controller}/"), Timeout = TimeSpan.FromSeconds(8)
             };
             client.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", secret);
-            var session = new SingBoxSession(process, job, client, path, port);
+            var session = new SingBoxSession(process, job, client, path, port) { localProxyGuard = localGuard };
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
             deadline.CancelAfter(TimeSpan.FromSeconds(12));
             while (!session.Exited)
@@ -98,7 +102,7 @@ internal sealed class SingBoxSession(Process process, ProcessJob job, HttpClient
                 if (process is not null)
                     await Mihomo.StopAsync(process);
             }
-            finally { File.Delete(path); }
+            finally { localGuard?.Dispose(); File.Delete(path); }
             throw;
         }
     }
@@ -181,7 +185,7 @@ internal sealed class SingBoxSession(Process process, ProcessJob job, HttpClient
             api.Dispose();
             job.Dispose();
             try { await Mihomo.StopAsync(process); }
-            finally { File.Delete(configPath); }
+            finally { localProxyGuard?.Dispose(); File.Delete(configPath); }
         }
     }
 }

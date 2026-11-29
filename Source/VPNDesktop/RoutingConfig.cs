@@ -50,6 +50,17 @@ internal sealed partial class RoutingConfig
         };
     }
 
+    internal LocalProxyCredentials LocalProxy { get; private set; } = LocalProxyCredentials.Generate();
+
+    internal RoutingConfig WithLocalProxy(LocalProxyCredentials credentials)
+    {
+        credentials.Validate();
+        LocalProxy = credentials;
+        configuration["authentication"] = new[] { credentials.Username + ":" + credentials.Password };
+        configuration["skip-auth-prefixes"] = Array.Empty<string>();
+        return this;
+    }
+
     public static Dictionary<string, object> Tun(bool enabled) => new()
     {
         ["enable"] = enabled,
@@ -64,6 +75,7 @@ internal sealed partial class RoutingConfig
 
     public string Payload(bool tun)
     {
+        WithLocalProxy(LocalProxy);
         configuration["tun"] = Tun(tun);
         // Mihomo reads the payload as YAML, which rejects JSON's escaped surrogate halves.
         return EscapedSurrogatePair().Replace(JsonSerializer.Serialize(configuration), static escape =>

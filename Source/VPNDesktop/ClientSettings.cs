@@ -14,6 +14,21 @@ internal sealed record ClientSettings(bool Tun = false, bool DirectLan = false, 
     [JsonIgnore]
     public NetworkOptions? Network { get; init; }
 
+    [JsonIgnore]
+    public LocalProxyCredentials LocalProxy { get; init; } = LocalProxyCredentials.Generate();
+    public string? ProtectedLocalProxy { get; init; }
+    public string? LocalProxyVersion { get; init; }
+
+    internal ClientSettings EnsureLocalProxy(string version)
+    {
+        if (LocalProxyVersion == version && ProtectedLocalProxy is not null)
+        {
+            LocalProxy.Validate();
+            return this;
+        }
+        return this with { LocalProxy = LocalProxyCredentials.Generate(), LocalProxyVersion = version, ProtectedLocalProxy = null };
+    }
+
     public string? ProtectedNetwork { get; init; }
     public CoreKind Core { get; init; }
     public bool CheckUpdatesAtStartup { get; init; }
@@ -29,6 +44,13 @@ internal sealed record ClientSettings(bool Tun = false, bool DirectLan = false, 
         if (!File.Exists(path))
             return new();
         var settings = JsonSerializer.Deserialize<ClientSettings>(File.ReadAllText(path)) ?? new();
+        if (settings.ProtectedLocalProxy is { } protectedProxy)
+        {
+            byte[] proxyClear = ProtectedData.Unprotect(Convert.FromBase64String(protectedProxy), null, DataProtectionScope.CurrentUser);
+            try { settings = settings with { LocalProxy = JsonSerializer.Deserialize<LocalProxyCredentials>(proxyClear) ?? throw new IOException("Не удалось прочитать пароль локального прокси.") }; }
+            finally { CryptographicOperations.ZeroMemory(proxyClear); }
+            settings.LocalProxy.Validate();
+        }
         if (settings.ProtectedNetwork is not { } encrypted)
             return settings;
         byte[] clear = ProtectedData.Unprotect(Convert.FromBase64String(encrypted), null, DataProtectionScope.CurrentUser);
@@ -47,7 +69,12 @@ internal sealed record ClientSettings(bool Tun = false, bool DirectLan = false, 
             try { encrypted = Convert.ToBase64String(ProtectedData.Protect(clear, null, DataProtectionScope.CurrentUser)); }
             finally { CryptographicOperations.ZeroMemory(clear); }
         }
-        File.WriteAllText(path + ".new", JsonSerializer.Serialize(this with { ProtectedNetwork = encrypted }));
+        LocalProxy.Validate();
+        byte[] proxyClear = JsonSerializer.SerializeToUtf8Bytes(LocalProxy);
+        string protectedProxy;
+        try { protectedProxy = Convert.ToBase64String(ProtectedData.Protect(proxyClear, null, DataProtectionScope.CurrentUser)); }
+        finally { CryptographicOperations.ZeroMemory(proxyClear); }
+        File.WriteAllText(path + ".new", JsonSerializer.Serialize(this with { ProtectedNetwork = encrypted, ProtectedLocalProxy = protectedProxy }));
         File.Move(path + ".new", path, true);
     }
 }

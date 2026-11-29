@@ -48,9 +48,10 @@ internal static class XrayConfig
                     throw new IOException("Слишком много правил для Xray.");
             }
         }
+        config.LocalProxy.Validate();
         var inbounds = new List<object>
         {
-            new { tag = "Linkway-HTTP", listen = "127.0.0.1", port, protocol = "http", settings = new { },
+            new { tag = "Linkway-HTTP", listen = "127.0.0.1", port, protocol = "http", settings = new { accounts = new[] { new { user = config.LocalProxy.Username, pass = config.LocalProxy.Password } } },
                 sniffing = new { enabled = true, destOverride = new[] { "http", "tls", "quic" }, routeOnly = true } }
         };
         if (config.Tun)

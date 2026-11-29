@@ -10,39 +10,55 @@ public partial class MainWindow
 
     private void InitializeDnsPresets()
     {
-        DnsPresetBox.ItemsSource = DnsPresets.All;
-        DnsPresetBox.SelectedIndex = 0;
+        RefreshDnsPresets(DnsPresetBox, "cloudflare");
+        RefreshDnsPresets(DnsBackupPresetBox, "google");
+    }
+
+    private void RefreshDnsPresets(ComboBox box, string? key = null)
+    {
+        key ??= (box.SelectedItem as DnsPreset)?.Key;
+        var choices = DnsPresets.ForProtocol(DnsProtocol);
+        var selected = choices.FirstOrDefault(item => item.Key == key)
+            ?? choices.FirstOrDefault(item => item.Key == key?.Replace("-secondary", "", StringComparison.Ordinal)) ?? choices[0];
+        if (selected.Key == "custom" && key is not (null or "custom"))
+            (box == DnsBackupPresetBox ? DnsBackupAddressBox : DnsAddressBox).Clear();
+        box.ItemsSource = choices;
+        box.SelectedItem = selected;
     }
 
     private void DnsPresetChanged(object sender, SelectionChangedEventArgs e)
     {
-        if (DnsPresetBox.SelectedItem is not DnsPreset { Protocol.Length: > 0 } preset) return;
+        var box = (ComboBox)sender;
+        bool backup = box == DnsBackupPresetBox;
+        (backup ? DnsBackupCustomPanel : DnsPrimaryCustomPanel).Visibility = box.SelectedIndex == 0 ? Visibility.Visible : Visibility.Collapsed;
+        if (box.SelectedItem is not DnsPreset { Address.Length: > 0 } preset) return;
         selectingDnsPreset = true;
         try
         {
-            DnsProtocolBox.SelectedItem = DnsProtocolBox.Items.OfType<ComboBoxItem>().First(item => (string)item.Tag == preset.Protocol);
-            DnsAddressBox.Text = preset.Address;
-            DnsPortBox.Text = preset.Port.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            DnsPathBox.Text = preset.Path.Length == 0 ? "/dns-query" : preset.Path;
+            (backup ? DnsBackupAddressBox : DnsAddressBox).Text = preset.Address;
+            (backup ? DnsBackupPortBox : DnsPortBox).Text = DnsEndpoint.DefaultPort(DnsProtocol).ToString(System.Globalization.CultureInfo.InvariantCulture);
+            (backup ? DnsBackupPathBox : DnsPathBox).Text = "/dns-query";
             ClearDnsComposerStatus();
         }
         finally { selectingDnsPreset = false; }
-    }
-
-    private void UseCustomDnsPreset()
-    {
-        if (!selectingDnsPreset && DnsPresetBox is { SelectedIndex: > 0 }) DnsPresetBox.SelectedIndex = 0;
     }
 
     private string DnsProtocol => (DnsProtocolBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "https";
 
     private void DnsProtocolChanged(object sender, SelectionChangedEventArgs e)
     {
-        UseCustomDnsPreset();
         ClearDnsComposerStatus();
-        if (DnsPortBox is null || DnsPathPanel is null) return;
-        DnsPortBox.Text = DnsEndpoint.DefaultPort(DnsProtocol).ToString(System.Globalization.CultureInfo.InvariantCulture);
-        DnsPathPanel.Visibility = DnsProtocol == "https" ? Visibility.Visible : Visibility.Collapsed;
+        if (DnsBackupPathPanel is null) return;
+        // Changing transport must preserve provider selections.
+        selectingDnsPreset = true;
+        try
+        {
+            DnsPortBox.Text = DnsBackupPortBox.Text = DnsEndpoint.DefaultPort(DnsProtocol).ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+        finally { selectingDnsPreset = false; }
+        DnsPathPanel.Visibility = DnsBackupPathPanel.Visibility = DnsProtocol == "https" ? Visibility.Visible : Visibility.Collapsed;
+        RefreshDnsPresets(DnsPresetBox);
+        RefreshDnsPresets(DnsBackupPresetBox);
     }
 
     private void DnsScopeChanged(object sender, SelectionChangedEventArgs e)
@@ -54,7 +70,12 @@ public partial class MainWindow
 
     private void DnsInputChanged(object sender, TextChangedEventArgs e)
     {
-        UseCustomDnsPreset();
+        if (!selectingDnsPreset)
+        {
+            ComboBox? box = sender == DnsAddressBox || sender == DnsPortBox || sender == DnsPathBox ? DnsPresetBox
+                : sender == DnsBackupAddressBox || sender == DnsBackupPortBox || sender == DnsBackupPathBox ? DnsBackupPresetBox : null;
+            if (box is { SelectedIndex: > 0 }) box.SelectedIndex = 0;
+        }
         ClearDnsComposerStatus();
     }
 
@@ -70,26 +91,28 @@ public partial class MainWindow
         if (!DnsComposer.IsEnabled) return;
         try
         {
-            string endpoint = DnsEndpoint.Compose(DnsProtocol, DnsAddressBox.Text, DnsPortBox.Text, DnsPathBox.Text);
+            // Validate the complete pair before changing either list.
+            string primary = DnsEndpoint.Compose(DnsProtocol, DnsAddressBox.Text, DnsPortBox.Text, DnsPathBox.Text);
+            string backup = DnsEndpoint.Compose(DnsProtocol, DnsBackupAddressBox.Text, DnsBackupPortBox.Text, DnsBackupPathBox.Text);
+            if (DnsEndpoint.Identity(primary).Equals(DnsEndpoint.Identity(backup)))
+                throw new IOException("Выберите разные основной и запасной DNS-серверы.");
             string resolvers = ResolversBox.Text, domains = DomainResolversBox.Text;
             if (DnsScopeBox.SelectedIndex == 1)
             {
                 string domain = RoutingProfiles.Normalize(RouteMatch.DomainSuffix, DnsDomainBox.Text.Trim());
                 var entries = domains.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
                     .Where(line => !string.Equals(line.Split('=', 2)[0].Trim(), domain, StringComparison.OrdinalIgnoreCase));
-                domains = string.Join(Environment.NewLine, entries.Append(domain + "=" + endpoint));
+                domains = string.Join(Environment.NewLine, entries.Append(domain + "=" + primary + " | " + backup));
             }
             else
             {
                 var entries = resolvers.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
-                if (entries.Select(DnsEndpoint.Normalize).Contains(endpoint, StringComparer.Ordinal))
-                    throw new IOException("Этот DNS-сервер уже есть в списке.");
-                resolvers = string.Join(Environment.NewLine, entries.Append(endpoint));
+                resolvers = string.Join(Environment.NewLine, entries.Append(primary).Append(backup).DistinctBy(DnsEndpoint.Identity));
             }
             _ = new NetworkOptions(Resolvers: resolvers, DomainResolvers: domains).ParseDns("https://1.1.1.1/dns-query", RoutingConfig.Main);
             ResolversBox.Text = resolvers;
             DomainResolversBox.Text = domains;
-            DnsComposerStatus.Text = "Добавлено в список. Нажмите «Сохранить сетевые настройки», чтобы сохранить изменения.";
+            DnsComposerStatus.Text = "Пара добавлена: оба DNS используются одновременно. Нажмите «Сохранить сетевые настройки».";
             DnsComposerStatus.SetResourceReference(TextBlock.ForegroundProperty, "Muted");
         }
         catch (Exception error) when (error is IOException or ArgumentException or UriFormatException)

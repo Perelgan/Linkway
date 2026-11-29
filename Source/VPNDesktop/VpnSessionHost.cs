@@ -160,7 +160,7 @@ internal sealed class VpnSessionHost(string pipeName, string runtimeDirectory, A
                         }
                         await ConfirmAsync(pipe, token);
                         connection = new(config.Source, config.Node, config.Tun, alternate.Port, DateTimeOffset.Now,
-                            alternate.Version, Core: alternate.Kind);
+                            alternate.Version, Core: alternate.Kind, LocalProxy: config.LocalProxy);
                         return new HostedAttachment(Status(), connection);
                     }
                     catch
@@ -173,7 +173,7 @@ internal sealed class VpnSessionHost(string pipeName, string runtimeDirectory, A
                     throw new IOException("Неизвестное ядро Linkway.");
 
                 var candidate = await Mihomo.StartHostedAsync(source, config.Node, sources, config.Routing,
-                    config.BypassLan, config.Network, runtimeDirectory, token);
+                    config.BypassLan, config.Network, runtimeDirectory, token, config.LocalProxy, config.Tun, config.ClientExecutable);
                 try
                 {
                     string version = await candidate.ReadVersionAsync(token);
@@ -192,7 +192,7 @@ internal sealed class VpnSessionHost(string pipeName, string runtimeDirectory, A
                     await ConfirmAsync(pipe, token);
                     core = candidate;
                     connection = new(config.Source, config.Node, config.Tun, candidate.Port, DateTimeOffset.Now, version,
-                        AutomaticStatusSupported: true);
+                        AutomaticStatusSupported: true, LocalProxy: candidate.LocalProxy);
                     return new HostedAttachment(Status(), connection);
                 }
                 catch

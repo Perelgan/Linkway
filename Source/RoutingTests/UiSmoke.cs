@@ -76,6 +76,7 @@ internal static class UiSmoke
                 VerifyAppearanceEditor(window);
                 VerifyCoreVersionSection(window);
                 VerifyDnsEditors(window);
+                VerifyLocalProxyDeveloperControls(window);
                 CabinetUiFixture.Verify(window);
                 SupportUiFixture.Verify(window);
                 if (screenshotDirectory is not null)
@@ -447,53 +448,90 @@ internal static class UiSmoke
         void VerifyDnsComposer()
         {
             var protocols = (ComboBox)window.FindName("DnsProtocolBox");
-            var port = (TextBox)window.FindName("DnsPortBox");
-            var path = (FrameworkElement)window.FindName("DnsPathPanel");
+            var primary = (ComboBox)window.FindName("DnsPresetBox");
+            var backup = (ComboBox)window.FindName("DnsBackupPresetBox");
             var address = (TextBox)window.FindName("DnsAddressBox");
+            var backupAddress = (TextBox)window.FindName("DnsBackupAddressBox");
+            var backupPort = (TextBox)window.FindName("DnsBackupPortBox");
             var scope = (ComboBox)window.FindName("DnsScopeBox");
             var add = (Button)window.FindName("AddDnsButton");
             dns.Text = "9.9.9.9";
             domains.Text = "existing.test=tls://1.0.0.1";
-            var presets = (ComboBox)window.FindName("DnsPresetBox");
-            foreach (string primary in new[] { "1.1.1.1", "8.8.8.8", "77.88.8.8" })
+            foreach (int protocolIndex in new[] { 0, 1, 3, 4, 0 })
             {
-                presets.SelectedItem = presets.Items.OfType<DnsPreset>().Single(item => item.Address == primary && item.Protocol == "udp");
-                if (address.Text != primary || port.Text != "53" ||
-                    ((ComboBoxItem)protocols.SelectedItem).Tag.ToString() != "udp" || dns.Text != "9.9.9.9" || domains.Text != "existing.test=tls://1.0.0.1")
-                    throw new InvalidOperationException("A proposed DNS should populate the form without changing saved resolver lists.");
+                protocols.SelectedIndex = protocolIndex;
+                primary.SelectedItem = primary.Items.OfType<DnsPreset>().Single(item => item.Key == "cloudflare");
+                backup.SelectedItem = backup.Items.OfType<DnsPreset>().Single(item => item.Key == "google");
+                if (protocols.SelectedIndex != protocolIndex || dns.Text != "9.9.9.9" || domains.Text != "existing.test=tls://1.0.0.1")
+                    throw new InvalidOperationException("Selecting either DNS provider must preserve the protocol and current resolver lists.");
             }
-            presets.SelectedItem = presets.Items.OfType<DnsPreset>().Single(item => item.Protocol == "https" && item.Address == "dns.google");
-            if (port.Text != "443" || ((TextBox)window.FindName("DnsPathBox")).Text != "/dns-query")
-                throw new InvalidOperationException("The DoH preset did not populate its port and path.");
-            address.Text = "custom.example";
-            if (presets.SelectedIndex != 0)
-                throw new InvalidOperationException("Editing an endpoint must switch the preset selector to custom.");
             protocols.SelectedIndex = 1;
-            if (port.Text != "853" || path.Visibility != Visibility.Collapsed)
-                throw new InvalidOperationException("DoT selection did not update the port and path controls.");
+            if (((DnsPreset)primary.SelectedItem).Key != "cloudflare" || ((DnsPreset)backup.SelectedItem).Key != "google" ||
+                address.Text != "one.one.one.one" || backupAddress.Text != "dns.google" || backupPort.Text != "853")
+                throw new InvalidOperationException("Switching transport must retain both providers and use their matching endpoints.");
             address.Text = "dns.example";
+            if (primary.SelectedIndex != 0 || backup.SelectedIndex == 0)
+                throw new InvalidOperationException("Editing the primary DNS must affect only its own provider selector.");
             scope.SelectedIndex = 0;
             add.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            if (!dns.Text.Contains("tls://dns.example:853") || !dns.Text.StartsWith("9.9.9.9"))
-                throw new InvalidOperationException("Adding DNS must preserve existing resolver entries.");
+            if (!dns.Text.Contains("tls://dns.example:853") || !dns.Text.Contains("tls://dns.google:853") || !dns.Text.StartsWith("9.9.9.9"))
+                throw new InvalidOperationException("Both DNS endpoints must be added together without losing existing entries.");
+            string before = dns.Text;
+            add.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if (dns.Text != before)
+                throw new InvalidOperationException("Adding the same DNS pair twice must not create duplicates.");
+            backupPort.Text = "0";
+            address.Text = "another.example";
+            add.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if (dns.Text != before)
+                throw new InvalidOperationException("An invalid backup must not partially add the primary DNS.");
+            protocols.SelectedIndex = 0;
+            backupAddress.Text = "backup.example";
             scope.SelectedIndex = 1;
             ((TextBox)window.FindName("DnsDomainBox")).Text = "example.test";
+            add.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if (!domains.Text.Contains("example.test=https://another.example/dns-query | https://backup.example/dns-query") ||
+                !domains.Text.StartsWith("existing.test="))
+                throw new InvalidOperationException("Domain overrides must retain both servers and earlier overrides.");
+            before = domains.Text;
+            backupAddress.Text = "another.example";
+            add.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if (domains.Text != before || !((TextBlock)window.FindName("DnsComposerStatus")).Text.Contains("разные"))
+                throw new InvalidOperationException("Identical primary and backup DNS endpoints must be rejected atomically.");
+            protocols.SelectedIndex = 2;
+            if (primary.Items.Count != 1 || backup.Items.Count != 1 ||
+                ((FrameworkElement)window.FindName("DnsPrimaryCustomPanel")).Visibility != Visibility.Visible ||
+                ((FrameworkElement)window.FindName("DnsBackupCustomPanel")).Visibility != Visibility.Visible)
+                throw new InvalidOperationException("Unverified DoQ provider endpoints must not be offered as presets.");
             protocols.SelectedIndex = 0;
-            if (port.Text != "443" || path.Visibility != Visibility.Visible ||
-                ((FrameworkElement)window.FindName("DnsDomainPanel")).Visibility != Visibility.Visible)
-                throw new InvalidOperationException("DoH/domain controls did not appear.");
-            add.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            if (!domains.Text.Contains("example.test=https://dns.example/dns-query") || !domains.Text.StartsWith("existing.test="))
-                throw new InvalidOperationException("The DNS builder lost the domain override or earlier entries.");
-            string before = domains.Text;
-            port.Text = "0";
-            add.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            if (domains.Text != before || ((TextBlock)window.FindName("DnsComposerStatus")).Visibility != Visibility.Visible)
-                throw new InvalidOperationException("An invalid DNS entry must leave the current list intact and show an error.");
-            port.Text = "443";
+            primary.SelectedItem = primary.Items.OfType<DnsPreset>().Single(item => item.Key == "cloudflare");
+            backup.SelectedItem = backup.Items.OfType<DnsPreset>().Single(item => item.Key == "google");
             scope.SelectedIndex = 0;
             Render((FrameworkElement)window.Content);
         }
+    }
+
+    private static void VerifyLocalProxyDeveloperControls(MainWindow window)
+    {
+        var flags = System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic;
+        var settings = typeof(MainWindow).GetField("clientSettings", flags)!;
+        var update = typeof(MainWindow).GetMethod("UpdateLocalProxyControls", flags)!;
+        var panel = (StackPanel)window.FindName("LocalProxyDeveloperPanel");
+        var original = settings.GetValue(window);
+        try
+        {
+            settings.SetValue(window, new ClientSettings(DeveloperMode: false));
+            update.Invoke(window, null);
+            if (panel.Visibility != Visibility.Collapsed)
+                throw new InvalidOperationException("Proxy credential controls must be hidden outside developer mode.");
+            settings.SetValue(window, new ClientSettings(DeveloperMode: true));
+            update.Invoke(window, null);
+            if (panel.Visibility != Visibility.Visible || window.FindName("RegenerateLocalProxyButton") is not Button ||
+                panel.Children.OfType<TextBox>().Any() || panel.Children.OfType<PasswordBox>().Any())
+                throw new InvalidOperationException("Developer proxy credentials must support regeneration without a manual password editor.");
+            Render((FrameworkElement)window.Content);
+        }
+        finally { settings.SetValue(window, original); update.Invoke(window, null); }
     }
 
     private static void VerifySubscriptionGroupScrolling(MainWindow window)

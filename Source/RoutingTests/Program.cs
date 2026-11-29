@@ -31,6 +31,20 @@ if (args.Contains("--core-versions", StringComparer.Ordinal))
     return;
 }
 
+if (args.Length >= 2 && args[0] == "--proxy-security")
+{
+    try { await ProxySecurityChecks.RunAsync(args[1..]); }
+    catch (Exception error) { Console.Error.WriteLine(error); Environment.ExitCode = 1; }
+    return;
+}
+
+if (args.Length == 3 && args[0] == "--dns-cores")
+{
+    try { await DnsPairChecks.RunAsync(args[1], args[2]); }
+    catch (Exception error) { Console.Error.WriteLine(error); Environment.ExitCode = 1; }
+    return;
+}
+
 if (args.Contains("--dns-config", StringComparer.Ordinal))
 {
     DnsConfigChecks.Run();
@@ -331,10 +345,14 @@ try
     using var udp = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
     using var socks = await TcpClientAsync(core.Port);
     var control = socks.GetStream();
-    await control.WriteAsync(new byte[] { 5, 1, 0 }, token);
+    await control.WriteAsync(new byte[] { 5, 1, 2 }, token);
     var negotiation = new byte[2];
     await control.ReadExactlyAsync(negotiation, token);
-    Require(negotiation.SequenceEqual(new byte[] { 5, 0 }), "SOCKS5 on the local proxy port");
+    Require(negotiation.SequenceEqual(new byte[] { 5, 2 }), "SOCKS5 requires username/password authentication");
+    byte[] username = Encoding.ASCII.GetBytes(core.LocalProxy.Username), password = Encoding.ASCII.GetBytes(core.LocalProxy.Password);
+    await control.WriteAsync(new byte[] { 1, (byte)username.Length }.Concat(username).Concat(new[] { (byte)password.Length }).Concat(password).ToArray(), token);
+    await control.ReadExactlyAsync(negotiation, token);
+    Require(negotiation.SequenceEqual(new byte[] { 1, 0 }), "SOCKS5 accepts the generated local proxy password");
     await control.WriteAsync(new byte[] { 5, 3, 0, 1, 127, 0, 0, 1, 0, 0 }, token);
     var association = new byte[10];
     await control.ReadExactlyAsync(association, token);
@@ -549,7 +567,7 @@ try
         var dns = payload.RootElement.GetProperty("dns");
         Require(dns.GetProperty("enhanced-mode").GetString() == "redir-host" &&
             dns.GetProperty("nameserver")[0].GetString() == "tls://1.1.1.1#VPNDesktop-Selected" &&
-            dns.GetProperty("nameserver-policy").GetProperty("+.example.test").GetString() ==
+            dns.GetProperty("nameserver-policy").GetProperty("+.example.test")[0].GetString() ==
                 "https://1.0.0.1/dns-query#VPNDesktop-Selected", "DoT, split DoH and DNS through main group");
         Require(payload.RootElement.GetProperty("rule-providers").EnumerateObject().Any() &&
             payload.RootElement.GetProperty("rules").EnumerateArray().Any(rule => rule.GetString() ==
@@ -609,7 +627,7 @@ try
         [new Node("Unavailable", "Http"), new Node("Working", "Http")], "Working");
     await using (var automaticCore = await Mihomo.StartAsync(automaticSource, "Working", [automaticSource], null, false, token, scratch))
     {
-        using var handler = new HttpClientHandler { Proxy = new WebProxy(IPAddress.Loopback.ToString(), automaticCore.Port) };
+        using var handler = new HttpClientHandler { Proxy = automaticCore.LocalProxy.Proxy(automaticCore.Port) };
         using var browser = new HttpClient(handler) { Timeout = TimeSpan.FromSeconds(2) };
         string? result = null;
         for (int attempt = 0; attempt < 20 && result is null; attempt++)
@@ -738,7 +756,7 @@ try
         var client = await TcpClientAsync(core.Port);
         string target = explicitPort ? host : $"{host}:{direct.Port}";
         await client.GetStream().WriteAsync(Encoding.ASCII.GetBytes(
-            $"GET http://{target}{path} HTTP/1.1\r\nHost: {target}\r\nConnection: close\r\n\r\n"), token);
+            $"GET http://{target}{path} HTTP/1.1\r\nHost: {target}\r\nProxy-Authorization: {core.LocalProxy.Authorization}\r\nConnection: close\r\n\r\n"), token);
         return client;
     }
 
@@ -796,7 +814,7 @@ static async Task VerifyAutomaticFailoverAsync(string scratch)
     }), nodes.Select(node => new Node(node.Name, "Http")).ToArray(), "Reserve");
     await using var core = await Mihomo.StartAsync(source, "Reserve", [source], null, false, token, scratch,
         new NetworkOptions(ServerStrategy.Fastest), "http://health.test/");
-    using var handler = new HttpClientHandler { Proxy = new WebProxy("127.0.0.1", core.Port) };
+    using var handler = new HttpClientHandler { Proxy = core.LocalProxy.Proxy(core.Port) };
     using var browser = new HttpClient(handler);
 
     await WaitForStatusAsync(status => status is { Server: "Fast", Available: 2, Total: 2, Delay: > 0 }, seconds: 25);

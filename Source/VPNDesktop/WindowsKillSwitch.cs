@@ -5,7 +5,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace VPNDesktop;
 
-internal sealed class WindowsKillSwitch : IDisposable
+internal sealed partial class WindowsKillSwitch : IDisposable
 {
     private const uint RpcAuthWinnt = 10;
     private const uint DynamicSession = 1;
@@ -80,8 +80,8 @@ internal sealed class WindowsKillSwitch : IDisposable
                 Check(FwpmSubLayerAdd0(engine, ref layer, IntPtr.Zero), "создать правила Kill Switch");
                 foreach (var (key, _) in Layers)
                 {
-                    AddFilter(key, Permit, 15, new(Flags, FlagsAllSet, new(UInt32, (IntPtr)Loopback)));
-                    AddFilter(key, Permit, 15, new(ApplicationId, Equal, new(ByteBlob, appId)));
+                    AddFilter(key, Permit, 15, new Condition(Flags, FlagsAllSet, new(UInt32, (IntPtr)Loopback)));
+                    AddFilter(key, Permit, 15, new Condition(ApplicationId, Equal, new(ByteBlob, appId)));
                     AddFilter(key, Block, 0);
                 }
             });
@@ -108,7 +108,7 @@ internal sealed class WindowsKillSwitch : IDisposable
                 if (luid is { } allowed)
                 {
                     Marshal.WriteInt64(value, unchecked((long)allowed));
-                    next = Layers.Select(layer => AddFilter(layer.Key, Permit, 15, new(
+                    next = Layers.Select(layer => AddFilter(layer.Key, Permit, 15, new Condition(
                         layer.Inbound ? ArrivalInterface : LocalInterface, Equal, new(UInt64, value)))).ToArray();
                 }
             });
@@ -118,16 +118,18 @@ internal sealed class WindowsKillSwitch : IDisposable
         finally { Marshal.FreeHGlobal(value); }
     }
 
-    private ulong AddFilter(Guid layer, uint action, byte weight, Condition? condition = null)
+    private ulong AddFilter(Guid layer, uint action, byte weight, params Condition[] conditions)
     {
         IntPtr memory = IntPtr.Zero;
         IntPtr name = Marshal.StringToHGlobalUni("VPN Desktop Kill Switch");
         try
         {
-            if (condition is { } match)
+            if (conditions.Length > 0)
             {
-                memory = Marshal.AllocHGlobal(Marshal.SizeOf<Condition>());
-                Marshal.StructureToPtr(match, memory, false);
+                int size = Marshal.SizeOf<Condition>();
+                memory = Marshal.AllocHGlobal(size * conditions.Length);
+                for (int index = 0; index < conditions.Length; index++)
+                    Marshal.StructureToPtr(conditions[index], memory + size * index, false);
             }
             var filter = new Filter
             {
@@ -135,7 +137,7 @@ internal sealed class WindowsKillSwitch : IDisposable
                 Layer = layer,
                 Sublayer = sublayer,
                 Weight = new(UInt8, (IntPtr)weight),
-                ConditionCount = condition is null ? 0u : 1u,
+                ConditionCount = (uint)conditions.Length,
                 Conditions = memory,
                 Action = new() { Type = action }
             };

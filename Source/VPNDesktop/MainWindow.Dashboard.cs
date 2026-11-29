@@ -54,6 +54,7 @@ public partial class MainWindow
             DeveloperModeToggle.IsChecked = clientSettings.DeveloperMode;
             Message.Text = "Не удалось сохранить режим разработчика.";
         }
+        UpdateLocalProxyControls();
         foreach (var server in NodesList.Items.OfType<ServerChoice>())
             server.ShowLatency = clientSettings.DeveloperMode;
         UpdateDashboardClock(activeServer ?? SelectedServer);

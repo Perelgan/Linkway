@@ -8,6 +8,7 @@ internal sealed class VpnSessionClient(HostedConnection connection)
 {
     public int Port => connection.Port;
     public bool Tun => connection.Tun;
+    internal LocalProxyCredentials LocalProxy => connection.LocalProxy ?? throw new IOException("Старый VPN-сеанс не поддерживает обязательный пароль. Переподключите VPN.");
     public CoreKind Core => connection.Core;
     public DateTimeOffset Started => connection.Started;
     public string CoreVersion => connection.CoreVersion;

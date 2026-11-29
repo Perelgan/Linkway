@@ -14,17 +14,37 @@ internal static class SingBoxDns
         };
         var tags = new Dictionary<string, string>(StringComparer.Ordinal);
         var rules = new List<object>();
-        foreach (var (domain, resolver) in policies.OrderByDescending(pair => pair.Key.Length))
-            rules.Add(new { domain_suffix = new[] { domain[2..] }, action = "route", server = Add(resolver) });
-        string[] defaults = resolvers.Select(Add).Distinct(StringComparer.Ordinal).ToArray();
-        // 1.14 race actions keep every configured upstream in use, accepting the first valid answer.
-        foreach (string tag in defaults.SkipLast(1))
-        {
-            rules.Add(new { action = "evaluate", server = tag, tag, speculative = true });
-            rules.Add(new { match_response = tag, response_rcode = new[] { "NOERROR", "NXDOMAIN" }, action = "respond", race = true });
-        }
-        rules.Add(new { action = "route", server = defaults[^1], speculative = defaults.Length > 1 });
+        foreach (var (domain, upstreams) in policies.OrderByDescending(pair => pair.Key.Length))
+            AddRace(upstreams, domain[2..]);
+        string[] defaults = AddRace(resolvers);
         return new { servers, rules, final = defaults[0], independent_cache = true };
+
+        // 1.14 race actions keep every configured upstream in use, accepting the first valid answer.
+        string[] AddRace(string[] upstreams, string? domain = null)
+        {
+            string[] upstreamTags = upstreams.Select(Add).Distinct(StringComparer.Ordinal).ToArray();
+            if (upstreamTags.Length == 1)
+            {
+                AddRule(new() { ["action"] = "route", ["server"] = upstreamTags[0] });
+                return upstreamTags;
+            }
+            foreach (string tag in upstreamTags)
+            {
+                string responseTag = "response-" + rules.Count;
+                AddRule(new() { ["action"] = "evaluate", ["server"] = tag, ["tag"] = responseTag, ["speculative"] = true });
+                foreach (string code in new[] { "NOERROR", "NXDOMAIN" })
+                    AddRule(new() { ["match_response"] = responseTag, ["response_rcode"] = code, ["action"] = "respond", ["race"] = true });
+            }
+            // This waits for pending races and prevents a failed domain pair from using unrelated DNS.
+            AddRule(new() { ["action"] = "predefined", ["rcode"] = "SERVFAIL" });
+            return upstreamTags;
+
+            void AddRule(Dictionary<string, object> rule)
+            {
+                if (domain is not null) rule["domain_suffix"] = new[] { domain };
+                rules.Add(rule);
+            }
+        }
 
         string Add(string resolver)
         {

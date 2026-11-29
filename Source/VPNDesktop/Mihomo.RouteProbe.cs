@@ -65,7 +65,7 @@ internal sealed partial class Mihomo
             using var stream = socket.GetStream();
             using var reader = new StreamReader(stream, Encoding.ASCII, leaveOpen: true);
             await stream.WriteAsync(Encoding.ASCII.GetBytes(
-                $"CONNECT {target.Authority} HTTP/1.1\r\nHost: {target.Authority}\r\n\r\n"), ct);
+                $"CONNECT {target.Authority} HTTP/1.1\r\nHost: {target.Authority}\r\nProxy-Authorization: {LocalProxy.Authorization}\r\n\r\n"), ct);
 
             // Keeping an accepted CONNECT tunnel open lets the controller report its actual rule and chain.
             var response = await reader.ReadLineAsync(ct);

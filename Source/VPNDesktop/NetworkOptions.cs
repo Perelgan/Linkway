@@ -8,19 +8,24 @@ internal enum ServerStrategy { Manual, Fastest, Fallback, Balance }
 internal sealed record NetworkOptions(ServerStrategy Strategy = ServerStrategy.Manual, bool FakeIp = true,
     bool RefreshGeoData = false, string Resolvers = "", string DomainResolvers = "", string RuleSets = "")
 {
-    public (string[] Resolvers, Dictionary<string, string> Policies) ParseDns(string fallback, string outbound)
+    public (string[] Resolvers, Dictionary<string, string[]> Policies) ParseDns(string fallback, string outbound)
     {
         var resolvers = Lines(Resolvers, 8).Select(Resolver).ToArray();
         if (resolvers.Length == 0)
             resolvers = [fallback];
-        var policies = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        var policies = new Dictionary<string, string[]>(StringComparer.OrdinalIgnoreCase);
         foreach (string line in Lines(DomainResolvers, 64))
         {
             string[] pair = line.Split('=', 2, StringSplitOptions.TrimEntries);
             if (pair.Length != 2)
                 throw new IOException("Используйте формат домен=DNS, по одной записи на строку.");
             string domain = "+." + RoutingProfiles.Normalize(RouteMatch.DomainSuffix, pair[0]);
-            if (!policies.TryAdd(domain, $"{Resolver(pair[1])}#{outbound}"))
+            string[] servers = pair[1].Split('|', StringSplitOptions.TrimEntries);
+            if (servers.Length > 8)
+                throw new IOException("Допустимо не более 8 DNS-серверов для домена.");
+            var endpoints = servers.Select(Resolver).DistinctBy(DnsEndpoint.Identity)
+                .Select(resolver => $"{resolver}#{outbound}").ToArray();
+            if (!policies.TryAdd(domain, endpoints))
                 throw new IOException("Домен DNS указан несколько раз.");
         }
         return (resolvers.Select(resolver => $"{resolver}#{outbound}").ToArray(), policies);

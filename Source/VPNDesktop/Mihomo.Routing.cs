@@ -24,7 +24,7 @@ internal sealed partial class Mihomo
         bool bypassLan, Func<Task> save, CancellationToken cancellationToken, NetworkOptions? network)
     {
         var previous = currentConfig;
-        var candidate = UnifiedRoutingPlan.Build(Port, controller, secret, source, node, sources, profile, bypassLan, network).Mihomo;
+        var candidate = UnifiedRoutingPlan.Build(Port, controller, secret, source, node, sources, profile, bypassLan, network).Mihomo.WithLocalProxy(currentConfig.LocalProxy);
         try
         {
             await WriteProvidersAsync(directory, candidate, cancellationToken);
@@ -35,7 +35,8 @@ internal sealed partial class Mihomo
                 // Verify the same files in an isolated core before changing live routes.
                 await using var checkedConfig = await StartAsync((port, controller, secret) =>
                     UnifiedRoutingPlan.Build(port, controller, secret, source, node, sources, profile, bypassLan, network).Mihomo,
-                    cancellationToken, Path.GetDirectoryName(directory), directory, ExecutablePath);
+                    cancellationToken, Path.GetDirectoryName(directory), directory, ExecutablePath,
+                    credentials: currentConfig.LocalProxy, protectLocalPorts: localProxyGuard is not null);
             }
             try
             {
@@ -78,7 +79,7 @@ internal sealed partial class Mihomo
         try
         {
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
-            var blocked = RoutingConfig.Blocked(Port, controller, secret);
+            var blocked = RoutingConfig.Blocked(Port, controller, secret).WithLocalProxy(currentConfig.LocalProxy);
             await ReloadAsync(blocked, deadline.Token);
             currentConfig = blocked;
         }

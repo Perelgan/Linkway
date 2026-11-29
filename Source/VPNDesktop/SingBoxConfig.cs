@@ -12,7 +12,9 @@ internal static class SingBoxConfig
     {
         var plan = UnifiedRoutingPlan.Build(port, controller, secret, config.Source.Restore(), config.Node,
             config.Sources.Select(source => source.Restore()), config.Routing, config.BypassLan, config.Network);
-        var inbounds = new List<object> { new { type = "mixed", listen = "127.0.0.1", listen_port = port } };
+        config.LocalProxy.Validate();
+        var inbounds = new List<object> { new { type = "mixed", listen = "127.0.0.1", listen_port = port,
+            users = new[] { new { username = config.LocalProxy.Username, password = config.LocalProxy.Password } } } };
         if (config.Tun)
             inbounds.Add(new { type = "tun", interface_name = RoutingConfig.TunDevice,
                 address = new[] { "172.19.0.1/30", "fdfe:dcba:9876::1/126" },

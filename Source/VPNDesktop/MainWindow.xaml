@@ -985,7 +985,18 @@
                                     <TextBlock x:Name="ThemeSummary" Text="Тёмная тема" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,0,0,12"/>
                                     <Button x:Name="ThemeEditorButton" Content="Настроить тему" Click="OpenThemeEditor" HorizontalAlignment="Left"/>
                                     <CheckBox x:Name="DeveloperModeToggle" Style="{StaticResource SettingToggle}" Content="Режим разработчика"
-                                              Click="DeveloperModeChanged" ToolTip="Показывает задержку маршрута и серверов." Margin="0,12,0,0"/>
+                                              Click="DeveloperModeChanged" ToolTip="Показывает задержку маршрута, серверов и управление паролем локального прокси." Margin="0,12,0,0"/>
+                                    <StackPanel x:Name="LocalProxyDeveloperPanel" Visibility="Collapsed" Margin="0,14,0,0">
+                                        <TextBlock Text="Пароль локального прокси" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                        <TextBlock Text="Пароль обязателен и создаётся автоматически. Для настройки приложения скопируйте логин и пароль. Ручной ввод недоступен. Пересоздание доступно после отключения VPN."
+                                                   Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                                        <WrapPanel>
+                                            <Button x:Name="CopyLocalProxyUsernameButton" Content="Скопировать логин" Click="CopyLocalProxyUsername" Margin="0,0,8,8"/>
+                                            <Button x:Name="CopyLocalProxyPasswordButton" Content="Скопировать пароль" Click="CopyLocalProxyPassword" Margin="0,0,0,8"/>
+                                        </WrapPanel>
+                                        <Button x:Name="RegenerateLocalProxyButton" Content="Пересоздать пароль" Click="RegenerateLocalProxyPassword" HorizontalAlignment="Left"/>
+                                        <TextBlock x:Name="LocalProxyStatus" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                    </StackPanel>
                                 </StackPanel>
                             </Expander>
                             <Expander x:Name="RoutingSection" Style="{StaticResource SettingsSection}"
@@ -1036,10 +1047,9 @@
                                     <Border Background="{DynamicResource Field}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
                                             CornerRadius="{StaticResource ControlRadius}" Padding="16" Margin="0,0,0,16">
                                         <StackPanel x:Name="DnsComposer">
-                                            <TextBlock Text="Добавить DNS-сервер" FontWeight="SemiBold" Margin="0,0,0,16"/>
-                                            <TextBlock Style="{StaticResource Label}" Text="Предлагаемые DNS-серверы"/>
-                                            <ComboBox x:Name="DnsPresetBox" DisplayMemberPath="Label" SelectionChanged="DnsPresetChanged" Margin="0,0,0,12"
-                                                      AutomationProperties.Name="Предлагаемые DNS-серверы"/>
+                                            <TextBlock Text="Пара DNS-серверов" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                            <TextBlock Text="Один протокол для обоих серверов. Основной и запасной используются вместе: принимается первый успешный ответ."
+                                                       Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,0,0,16"/>
                                             <TextBlock Style="{StaticResource Label}" Text="Протокол"/>
                                             <ComboBox x:Name="DnsProtocolBox" SelectionChanged="DnsProtocolChanged" Margin="0,0,0,12"
                                                       AutomationProperties.Name="Протокол DNS">
@@ -1049,20 +1059,45 @@
                                                 <ComboBoxItem Content="DNS · UDP" Tag="udp"/>
                                                 <ComboBoxItem Content="DNS · TCP" Tag="tcp"/>
                                             </ComboBox>
-                                            <Grid Margin="0,0,0,12">
-                                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="88"/></Grid.ColumnDefinitions>
-                                                <StackPanel>
-                                                    <TextBlock Style="{StaticResource Label}" Text="Адрес сервера · IP или домен"/>
-                                                    <TextBox x:Name="DnsAddressBox" MaxLength="253" TextChanged="DnsInputChanged" AutomationProperties.Name="Адрес DNS-сервера"/>
+                                            <TextBlock Style="{StaticResource Label}" Text="Основной DNS-сервер"/>
+                                            <ComboBox x:Name="DnsPresetBox" DisplayMemberPath="Label" SelectionChanged="DnsPresetChanged" Margin="0,0,0,12"
+                                                      AutomationProperties.Name="Основной DNS-сервер"/>
+                                            <StackPanel x:Name="DnsPrimaryCustomPanel" Visibility="Collapsed">
+                                                <Grid Margin="0,0,0,12">
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="88"/></Grid.ColumnDefinitions>
+                                                    <StackPanel>
+                                                        <TextBlock Style="{StaticResource Label}" Text="Адрес · IP или домен"/>
+                                                        <TextBox x:Name="DnsAddressBox" MaxLength="253" TextChanged="DnsInputChanged" AutomationProperties.Name="Адрес DNS-сервера"/>
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="2">
+                                                        <TextBlock Style="{StaticResource Label}" Text="Порт"/>
+                                                        <TextBox x:Name="DnsPortBox" Text="443" MaxLength="5" TextChanged="DnsInputChanged" AutomationProperties.Name="Порт DNS-сервера"/>
+                                                    </StackPanel>
+                                                </Grid>
+                                                <StackPanel x:Name="DnsPathPanel" Margin="0,0,0,12">
+                                                    <TextBlock Style="{StaticResource Label}" Text="Путь DoH"/>
+                                                    <TextBox x:Name="DnsPathBox" Text="/dns-query" MaxLength="2048" TextChanged="DnsInputChanged" AutomationProperties.Name="Путь DoH"/>
                                                 </StackPanel>
-                                                <StackPanel Grid.Column="2">
-                                                    <TextBlock Style="{StaticResource Label}" Text="Порт"/>
-                                                    <TextBox x:Name="DnsPortBox" Text="443" MaxLength="5" TextChanged="DnsInputChanged" AutomationProperties.Name="Порт DNS-сервера"/>
+                                            </StackPanel>
+                                            <TextBlock Style="{StaticResource Label}" Text="Запасной DNS-сервер"/>
+                                            <ComboBox x:Name="DnsBackupPresetBox" DisplayMemberPath="Label" SelectionChanged="DnsPresetChanged" Margin="0,0,0,12"
+                                                      AutomationProperties.Name="Запасной DNS-сервер"/>
+                                            <StackPanel x:Name="DnsBackupCustomPanel" Visibility="Collapsed">
+                                                <Grid Margin="0,0,0,12">
+                                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="88"/></Grid.ColumnDefinitions>
+                                                    <StackPanel>
+                                                        <TextBlock Style="{StaticResource Label}" Text="Адрес · IP или домен"/>
+                                                        <TextBox x:Name="DnsBackupAddressBox" MaxLength="253" TextChanged="DnsInputChanged" AutomationProperties.Name="Адрес запасного DNS-сервера"/>
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="2">
+                                                        <TextBlock Style="{StaticResource Label}" Text="Порт"/>
+                                                        <TextBox x:Name="DnsBackupPortBox" Text="443" MaxLength="5" TextChanged="DnsInputChanged" AutomationProperties.Name="Порт запасного DNS-сервера"/>
+                                                    </StackPanel>
+                                                </Grid>
+                                                <StackPanel x:Name="DnsBackupPathPanel" Margin="0,0,0,12">
+                                                    <TextBlock Style="{StaticResource Label}" Text="Путь DoH"/>
+                                                    <TextBox x:Name="DnsBackupPathBox" Text="/dns-query" MaxLength="2048" TextChanged="DnsInputChanged" AutomationProperties.Name="Путь DoH запасного сервера"/>
                                                 </StackPanel>
-                                            </Grid>
-                                            <StackPanel x:Name="DnsPathPanel" Margin="0,0,0,12">
-                                                <TextBlock Style="{StaticResource Label}" Text="Путь DoH"/>
-                                                <TextBox x:Name="DnsPathBox" Text="/dns-query" MaxLength="2048" TextChanged="DnsInputChanged" AutomationProperties.Name="Путь DoH"/>
                                             </StackPanel>
                                             <TextBlock Style="{StaticResource Label}" Text="Использовать"/>
                                             <ComboBox x:Name="DnsScopeBox" SelectedIndex="0" SelectionChanged="DnsScopeChanged" Margin="0,0,0,12"
@@ -1074,7 +1109,7 @@
                                                 <TextBlock Style="{StaticResource Label}" Text="Домен"/>
                                                 <TextBox x:Name="DnsDomainBox" MaxLength="253" TextChanged="DnsInputChanged" AutomationProperties.Name="Домен для отдельного DNS"/>
                                             </StackPanel>
-                                            <Button x:Name="AddDnsButton" Content="Добавить в список" Click="AddDnsServer" HorizontalAlignment="Left"/>
+                                            <Button x:Name="AddDnsButton" Content="Добавить пару в список" Click="AddDnsServer" HorizontalAlignment="Left"/>
                                             <TextBlock x:Name="DnsComposerStatus" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,12,0,0"
                                                        Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"/>
                                         </StackPanel>
@@ -1082,7 +1117,7 @@
                                     <TextBlock Style="{StaticResource Label}" Text="DNS по умолчанию · по одному серверу на строку"/>
                                     <TextBox x:Name="ResolversBox" AcceptsReturn="True" Height="82" MaxLength="4096" VerticalScrollBarVisibility="Auto" Margin="0,0,0,12"
                                              AutomationProperties.Name="Список DNS по умолчанию"/>
-                                    <TextBlock Style="{StaticResource Label}" Text="DNS для доменов · домен=DNS"/>
+                                    <TextBlock Style="{StaticResource Label}" Text="DNS для доменов · домен=основной DNS | запасной DNS" TextWrapping="Wrap"/>
                                     <TextBox x:Name="DomainResolversBox" AcceptsReturn="True" Height="82" MaxLength="8192" VerticalScrollBarVisibility="Auto" Margin="0,0,0,16"
                                              AutomationProperties.Name="Список DNS для доменов"/>
                                     <Expander x:Name="AdvancedNetworkSettings" Expanded="PageSectionChanged" Collapsed="PageSectionChanged" Header="Для продвинутых"

@@ -10,6 +10,7 @@ namespace VPNDesktop;
 
 internal sealed class XraySession(Process process, ProcessJob job, HttpClient metrics, HttpClient browser, string path, int port) : IAlternativeCore
 {
+    private WindowsKillSwitch? localProxyGuard;
     public bool Exited => process.HasExited;
     public int Port => port;
     public CoreKind Kind => CoreKind.Xray;
@@ -28,9 +29,12 @@ internal sealed class XraySession(Process process, ProcessJob job, HttpClient me
         string path = Path.Combine(runtime, "xray-" + Guid.NewGuid().ToString("N") + ".json");
         var job = new ProcessJob();
         Process? process = null;
+        WindowsKillSwitch? localGuard = null;
         HttpClient? metrics = null, browser = null;
         try
         {
+            if (config.Tun)
+                localGuard = WindowsKillSwitch.ProtectLocalPorts([port, controller], [Environment.ProcessPath!, config.ClientExecutable ?? Environment.ProcessPath!]);
             await File.WriteAllTextAsync(path, payload, token);
             var start = new ProcessStartInfo(Path.Combine(runtime, XrayInstallation.ExecutableName))
             {
@@ -48,9 +52,9 @@ internal sealed class XraySession(Process process, ProcessJob job, HttpClient me
             {
                 BaseAddress = new Uri($"http://127.0.0.1:{controller}/"), Timeout = TimeSpan.FromSeconds(4)
             };
-            browser = new(new HttpClientHandler { Proxy = new WebProxy("127.0.0.1", port), UseProxy = true })
+            browser = new(new HttpClientHandler { Proxy = config.LocalProxy.Proxy(port), UseProxy = true })
                 { Timeout = TimeSpan.FromSeconds(7) };
-            var result = new XraySession(process, job, metrics, browser, path, port);
+            var result = new XraySession(process, job, metrics, browser, path, port) { localProxyGuard = localGuard };
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(token);
             deadline.CancelAfter(TimeSpan.FromSeconds(18));
             while (!result.Exited)
@@ -77,7 +81,7 @@ internal sealed class XraySession(Process process, ProcessJob job, HttpClient me
             browser?.Dispose();
             job.Dispose();
             try { if (process is not null) await Mihomo.StopAsync(process); }
-            finally { File.Delete(path); }
+            finally { localGuard?.Dispose(); File.Delete(path); }
             throw;
         }
     }
@@ -120,6 +124,6 @@ internal sealed class XraySession(Process process, ProcessJob job, HttpClient me
         browser.Dispose();
         job.Dispose();
         try { await Mihomo.StopAsync(process); }
-        finally { File.Delete(path); }
+        finally { localProxyGuard?.Dispose(); File.Delete(path); }
     }
 }

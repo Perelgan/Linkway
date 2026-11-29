@@ -17,10 +17,14 @@ internal sealed record HostedSource(Profile Profile, long? CabinetPlan)
 }
 
 internal sealed record HostedConfiguration(HostedSource Source, string Node, HostedSource[] Sources,
-    RoutingProfile? Routing, NetworkOptions? Network, bool BypassLan, bool Tun, bool Guard, CoreKind Core = CoreKind.Mihomo);
+    RoutingProfile? Routing, NetworkOptions? Network, bool BypassLan, bool Tun, bool Guard, CoreKind Core = CoreKind.Mihomo)
+{
+    public LocalProxyCredentials LocalProxy { get; init; } = LocalProxyCredentials.Generate();
+    public string? ClientExecutable { get; init; }
+}
 
 internal sealed record HostedConnection(HostedSource Source, string Node, bool Tun, int Port, DateTimeOffset Started,
-    string CoreVersion, bool AutomaticStatusSupported = false, CoreKind Core = CoreKind.Mihomo);
+    string CoreVersion, bool AutomaticStatusSupported = false, CoreKind Core = CoreKind.Mihomo, LocalProxyCredentials? LocalProxy = null);
 internal sealed record AutomaticRouteStatus(string? Server, int? Delay, int Available, int Total, string[] Failed);
 internal sealed record HostedStatus(bool Connected, bool Guard);
 internal sealed record HostedAttachment(HostedStatus Status, HostedConnection? Connection);

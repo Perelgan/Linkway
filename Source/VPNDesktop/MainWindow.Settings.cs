@@ -119,6 +119,10 @@ public partial class MainWindow
         try
         {
             clientSettings = ClientSettings.Load();
+            var secured = clientSettings.EnsureLocalProxy(ProxyCredentialVersion);
+            if (!ReferenceEquals(secured, clientSettings)) secured.Save();
+            clientSettings = secured;
+            localProxyCredentialsReady = true;
         }
         catch (Exception)
         {
@@ -138,6 +142,7 @@ public partial class MainWindow
         LoadDesktopSettings();
         ShowCurrentCoreBuilds();
         DeveloperModeToggle.IsChecked = clientSettings.DeveloperMode;
+        UpdateLocalProxyControls();
         InitializeAppearance();
         UpdateAtStartup.IsChecked = clientSettings.CheckUpdatesAtStartup;
         UpdateInterval.SelectedIndex = Math.Max(0, Array.IndexOf(UpdateHours, clientSettings.UpdateIntervalHours));

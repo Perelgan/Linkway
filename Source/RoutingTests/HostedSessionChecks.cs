@@ -44,7 +44,7 @@ internal static class HostedSessionChecks
             if (!connection.AutomaticStatusSupported ||
                 await SendAsync<AutomaticRouteStatus?>(new("automatic-route")) is not null)
                 throw new InvalidOperationException("The host did not expose automatic status only for automatic routing.");
-            using var handler = new HttpClientHandler { Proxy = new WebProxy("127.0.0.1", connection.Port) };
+            using var handler = new HttpClientHandler { Proxy = connection.LocalProxy!.Proxy(connection.Port) };
             using var browser = new HttpClient(handler);
             if (systemProxy != connection.Port || await browser.GetStringAsync("http://background.test/", token) != "primary")
                 throw new InvalidOperationException("Traffic did not survive closing the first interface connection.");
@@ -114,7 +114,8 @@ internal static class HostedSessionChecks
                 Core = CoreKind.SingBox,
                 Routing = RoutingProfile.Create("sing-box fixture") with
                 {
-                    Rules = [new(RouteMatch.Address, "127.0.0.1", RouteProtocol.Any, new(RouteKind.Direct))]
+                    Rules = [new(RouteMatch.Domain, "background.test", RouteProtocol.Any, new(RouteKind.Main)),
+                        new(RouteMatch.Address, "127.0.0.1", RouteProtocol.Any, new(RouteKind.Direct))]
                 }
             };
             HostedAttachment result;
@@ -122,11 +123,15 @@ internal static class HostedSessionChecks
                 result = await CommitAsync<HostedAttachment>(pipe, confirm: true);
             if (result.Connection is not { Core: CoreKind.SingBox, Tun: false } alternate || systemProxy != alternate.Port)
                 throw new InvalidOperationException("The connection was not activated with sing-box in proxy mode.");
-            using var handler = new HttpClientHandler { Proxy = new WebProxy("127.0.0.1", alternate.Port) };
+            using var handler = new HttpClientHandler { Proxy = alternate.LocalProxy!.Proxy(alternate.Port) };
             using var browser = new HttpClient(handler);
             int directPort = ServerEndpoint.Read(second.Content)[second.Nodes[0].Name].Port;
-            if (await browser.GetStringAsync("http://background.test/", token) != "primary" ||
-                await browser.GetStringAsync($"http://127.0.0.1:{directPort}/", token) != "secondary" ||
+            if (alternate.LocalProxy != experimental.LocalProxy) throw new InvalidOperationException("Hosted proxy credentials changed during IPC.");
+            browser.DefaultRequestHeaders.Add("Proxy-Authorization", alternate.LocalProxy!.Authorization);
+            string backgroundBody = await browser.GetStringAsync("http://background.test/", token);
+            Console.WriteLine("PASS sing-box authenticated hostname request");
+            string directBody = await browser.GetStringAsync($"http://127.0.0.1:{directPort}/", token);
+            if (backgroundBody != "primary" || directBody != "secondary" ||
                 (await SendAsync<HostedAttachment>(new("attach"))).Connection?.Core != CoreKind.SingBox)
                 throw new InvalidOperationException("The sing-box session lost forwarding or its identity during reattachment.");
             var traffic = await SendAsync<(long Download, long Upload, ActiveConnection[] Connections)>(new("traffic"));

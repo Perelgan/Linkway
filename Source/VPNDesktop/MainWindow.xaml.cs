@@ -204,8 +204,8 @@ public partial class MainWindow : Window
     {
         if (ConnectionModeDescription is not null)
             ConnectionModeDescription.Text = TunMode.IsChecked == true
-                ? "Трафик Windows через виртуальный адаптер. Нужен запуск от имени администратора."
-                : "Для приложений, которые используют системный прокси Windows.";
+                ? "Трафик Windows через виртуальный адаптер. Служебные порты закрыты от подключений посторонних приложений. Нужны права администратора."
+                : "Для приложений с поддержкой системного прокси и его авторизации. Логин и пароль доступны в режиме разработчика. Адрес прокси виден приложениям.";
         if (IsInitialized && !changingList)
         {
             SaveRoutingSettings();
@@ -215,6 +215,7 @@ public partial class MainWindow : Window
 
     private void UpdateControls()
     {
+        UpdateLocalProxyControls();
         bool connected = session is not null;
         bool hasServers = NodesList.HasItems;
         bool useTun = TunMode.IsChecked == true;
@@ -475,6 +476,8 @@ public partial class MainWindow : Window
     {
         if (backgroundUnavailable || session is not null || SelectedServer is not { } server)
             return;
+        if (!localProxyCredentialsReady)
+            throw new IOException("Не удалось сохранить обязательный пароль локального прокси. Пересоздайте его в режиме разработчика перед подключением.");
         if (!routingReadable)
             throw new IOException("Не удалось открыть сохранённый профиль маршрутизации. Подключение не запущено.");
 

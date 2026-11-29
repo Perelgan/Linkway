@@ -38,7 +38,7 @@ public partial class MainWindow
         var proxyPorts = new ConcurrentDictionary<int, byte>();
         using var proxy = core is null ? null : new HttpClient(new SocketsHttpHandler
         {
-            Proxy = new WebProxy(IPAddress.Loopback.ToString(), core.Port),
+            Proxy = core.LocalProxy.Proxy(core.Port),
             UseProxy = true,
             UseCookies = false,
             AllowAutoRedirect = false,

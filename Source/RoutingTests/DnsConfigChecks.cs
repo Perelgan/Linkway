@@ -24,8 +24,8 @@ internal static class DnsConfigChecks
             server.GetProperty("type").GetString() == "udp"), "IPv6 DNS was not converted.");
         Require(rules[0].GetProperty("domain_suffix")[0].GetString() == "sub.example.org" &&
             rules[1].GetProperty("domain_suffix")[0].GetString() == "example.org", "Specific DNS overrides must precede parent domains.");
-        Require(rules.Count(rule => rule.GetProperty("action").GetString() == "evaluate") == 3 &&
-            rules.Count(rule => rule.TryGetProperty("race", out var race) && race.GetBoolean()) == 3,
+        Require(rules.Count(rule => rule.GetProperty("action").GetString() == "evaluate") == 4 &&
+            rules.Count(rule => rule.TryGetProperty("race", out var race) && race.GetBoolean()) == 8,
             "Additional DNS servers must participate instead of being silently ignored.");
         var known = servers.Select(server => server.GetProperty("tag").GetString()).ToHashSet();
         Require(known.Contains(dns.GetProperty("final").GetString()) && rules.Where(rule => rule.TryGetProperty("server", out _))
@@ -37,6 +37,26 @@ internal static class DnsConfigChecks
         try { _ = SingBoxDns.Build(new(Resolvers: "https://dns.example:0/dns-query")); }
         catch (System.IO.IOException) { rejected = true; }
         Require(rejected, "Invalid DNS ports must fail before connecting.");
+        var pair = new NetworkOptions(Resolvers: "https://cloudflare-dns.com/dns-query\nhttps://dns.google/dns-query",
+            DomainResolvers: "example.org=tls://one.one.one.one:853 | tls://dns.google:853");
+        var parsed = pair.ParseDns("", RoutingConfig.Main);
+        Require(parsed.Resolvers.Length == 2 && parsed.Policies["+.example.org"].Length == 2,
+            "Both default and domain-specific pairs must retain both upstreams.");
+        Require(JsonSerializer.Deserialize<NetworkOptions>(JsonSerializer.Serialize(pair)) == pair,
+            "The DNS pair must survive settings persistence.");
+        var pairDns = JsonSerializer.SerializeToElement(SingBoxDns.Build(pair));
+        var pairRules = pairDns.GetProperty("rules").EnumerateArray().ToArray();
+        Require(pairRules.Count(rule => rule.GetProperty("action").GetString() == "evaluate") == 4 &&
+            pairRules.Count(rule => rule.TryGetProperty("race", out var race) && race.GetBoolean()) == 8 &&
+            pairRules.Where(rule => rule.GetProperty("action").GetString() == "evaluate").Select(rule => rule.GetProperty("tag").GetString()).Distinct().Count() == 4,
+            "Every member of both pairs must race with a distinct response tag.");
+        foreach (string badPair in new[] { "example.org=tls://dns.google | ", "example.org=tls://dns.google | tls://bad.example#DIRECT" })
+        {
+            rejected = false;
+            try { _ = (pair with { DomainResolvers = badPair }).ParseDns("", RoutingConfig.Main); }
+            catch (System.IO.IOException) { rejected = true; }
+            Require(rejected, "Invalid backup DNS must fail domain pair validation.");
+        }
         var entries = new[] { "https", "tls", "quic", "udp", "tcp" }
             .Select(protocol => DnsEndpoint.Compose(protocol, "dns.example", "", "/custom-dns")).ToArray();
         var protocols = JsonSerializer.SerializeToElement(SingBoxDns.Build(new(Resolvers: string.Join('\n', entries))))

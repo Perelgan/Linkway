@@ -22,6 +22,8 @@ internal sealed partial class Mihomo : IAsyncDisposable
     private RoutingConfig currentConfig;
     private bool tunRequested;
     public int Port { get; }
+    internal LocalProxyCredentials LocalProxy => currentConfig.LocalProxy;
+    private WindowsKillSwitch? localProxyGuard;
     public string ExecutablePath { get; }
     public bool Exited => process.HasExited;
 
@@ -49,10 +51,12 @@ internal sealed partial class Mihomo : IAsyncDisposable
             source, node, sources, profile, bypassLan, network, automaticTestUrl).Mihomo, cancellationToken, sessionRoot);
 
     internal static Task<Mihomo> StartHostedAsync(Profile source, string node, Profile[] sources, RoutingProfile? profile,
-        bool bypassLan, NetworkOptions? network, string runtimeDirectory, CancellationToken cancellationToken) =>
+        bool bypassLan, NetworkOptions? network, string runtimeDirectory, CancellationToken cancellationToken,
+        LocalProxyCredentials? credentials = null, bool protectLocalPorts = false, string? clientExecutable = null) =>
         StartAsync((port, controller, secret) => UnifiedRoutingPlan.Build(port, controller, secret,
             source, node, sources, profile, bypassLan, network).Mihomo, cancellationToken, runtimeDirectory,
-            executablePath: Path.Combine(runtimeDirectory, "mihomo.exe"));
+            executablePath: Path.Combine(runtimeDirectory, "mihomo.exe"), credentials: credentials,
+            protectLocalPorts: protectLocalPorts, clientExecutable: clientExecutable);
 
     internal async Task<string> ReadVersionAsync(CancellationToken token)
     {
@@ -62,7 +66,8 @@ internal sealed partial class Mihomo : IAsyncDisposable
 
     private static async Task<Mihomo> StartAsync(Func<int, int, string, RoutingConfig> makeConfig,
         CancellationToken cancellationToken, string? sessionRoot = null, string? preparedDirectory = null,
-        string? executablePath = null)
+        string? executablePath = null, LocalProxyCredentials? credentials = null,
+        bool protectLocalPorts = false, string? clientExecutable = null)
     {
         executablePath ??= MihomoVersions.Active.Executable;
         if (!File.Exists(executablePath))
@@ -73,12 +78,16 @@ internal sealed partial class Mihomo : IAsyncDisposable
         ProcessJob? job = null;
         Process? process = null;
         Mihomo? session = null;
+        WindowsKillSwitch? localGuard = null;
         try
         {
             var (port, controller) = GetPorts();
             string secret = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
             string config = Path.Combine(directory, "config.yaml");
             var routing = makeConfig(port, controller, secret);
+            if (credentials is not null) routing.WithLocalProxy(credentials);
+            if (protectLocalPorts)
+                localGuard = WindowsKillSwitch.ProtectLocalPorts([port, controller], [Environment.ProcessPath!, clientExecutable ?? Environment.ProcessPath!]);
             await WriteProvidersAsync(directory, routing, cancellationToken, preparedDirectory);
             await CheckGeoAsync(directory, routing, executablePath, cancellationToken);
             await File.WriteAllTextAsync(config, routing.Payload(false), cancellationToken);
@@ -108,7 +117,7 @@ internal sealed partial class Mihomo : IAsyncDisposable
                 Timeout = TimeSpan.FromSeconds(12)
             };
             api.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", secret);
-            session = new Mihomo(directory, api, process, job, port, controller, secret, routing);
+            session = new Mihomo(directory, api, process, job, port, controller, secret, routing) { localProxyGuard = localGuard };
             await session.WaitReadyAsync(cancellationToken);
             await session.VerifyAsync(routing, false, cancellationToken);
             if (preparedDirectory is null)
@@ -127,6 +136,7 @@ internal sealed partial class Mihomo : IAsyncDisposable
                 job?.Dispose();
                 if (process is not null)
                     await StopAsync(process);
+                localGuard?.Dispose();
                 DeleteSession(directory);
             }
             throw;
@@ -351,7 +361,8 @@ internal sealed partial class Mihomo : IAsyncDisposable
         }
         api.Dispose();
         job.Dispose();
-        await StopAsync(process);
+        try { await StopAsync(process); }
+        finally { localProxyGuard?.Dispose(); }
         DeleteSession(directory);
     }
 
