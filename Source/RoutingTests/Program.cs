@@ -7,6 +7,12 @@ using System.Text.Json;
 using System.Xml.Linq;
 using VPNDesktop;
 
+if (args.Contains("--support", StringComparer.Ordinal))
+{
+    await SupportChecks.RunAsync();
+    return;
+}
+
 if (args.Contains("--cabinet-live-read", StringComparer.Ordinal))
 {
     await CabinetChecks.RunLiveReadAsync();

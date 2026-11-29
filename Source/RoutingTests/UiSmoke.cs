@@ -31,7 +31,7 @@ internal static class UiSmoke
                 foreach (var (nav, page) in new[]
                 {
                     ("ConnectionNav", "ConnectionPage"), ("ProfilesNav", "ProfilesPage"), ("CabinetNav", "CabinetPage"),
-                    ("RoutingNav", "RoutingPage"), ("DiagnosticsNav", "DiagnosticsPage"), ("SettingsNav", "SettingsPage")
+                    ("RoutingNav", "RoutingPage"), ("SupportNav", "SupportPage"), ("DiagnosticsNav", "DiagnosticsPage"), ("SettingsNav", "SettingsPage")
                 })
                 {
                     ((RadioButton)window.FindName(nav)).IsChecked = true;
@@ -77,6 +77,7 @@ internal static class UiSmoke
                 VerifyCoreVersionSection(window);
                 VerifyDnsEditors(window);
                 CabinetUiFixture.Verify(window);
+                SupportUiFixture.Verify(window);
                 if (screenshotDirectory is not null)
                     CapturePages(window, screenshotDirectory);
                 Console.WriteLine("PASS WPF pages and routing dialog controls render in both themes");
@@ -683,7 +684,7 @@ internal static class UiSmoke
     private static void CapturePages(MainWindow window, string directory)
     {
         System.IO.Directory.CreateDirectory(directory);
-        string[] names = ["Connection", "Profiles", "Cabinet", "Routing", "Diagnostics", "Settings"];
+        string[] names = ["Connection", "Profiles", "Cabinet", "Support", "Routing", "Diagnostics", "Settings"];
         var pages = names.Select(name => (FrameworkElement)window.FindName(name + "Page")).ToArray();
         var layout = (FrameworkElement)window.Content;
         var scroll = (ScrollViewer)window.FindName("PageScroll");
@@ -709,13 +710,23 @@ internal static class UiSmoke
                     scroll.ScrollToTop();
                     if (names[index] == "Cabinet")
                         CabinetUiFixture.Apply(window);
+                    if (names[index] == "Support")
+                        SupportUiFixture.Apply(window);
                     Save(layout, width, 765, $"{theme}-{width}-{names[index]}");
                     if (names[index] == "Cabinet")
                     {
+                        var history = (Expander)window.FindName("CabinetPaymentsSection");
+                        history.IsExpanded = true;
+                        layout.UpdateLayout();
+                        scroll.ScrollToVerticalOffset(scroll.VerticalOffset + history.TranslatePoint(new Point(), scroll).Y - 24);
+                        Save(layout, width, 765, $"{theme}-{width}-Cabinet-PaymentHistory");
+                        history.IsExpanded = false;
                         scroll.ScrollToEnd();
                         Save(layout, width, 765, $"{theme}-{width}-Cabinet-Wallet-Catalog");
                         CabinetUiFixture.Clear(window);
                     }
+                    if (names[index] == "Support")
+                        SupportUiFixture.Clear(window);
                     if (names[index] == "Settings")
                     {
                         var network = (FrameworkElement)window.FindName("NetworkSettings");

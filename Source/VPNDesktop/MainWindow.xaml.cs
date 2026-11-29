@@ -134,6 +134,9 @@ public partial class MainWindow : Window
         CabinetPage.Visibility = sender == CabinetNav ? Visibility.Visible : Visibility.Collapsed;
         if (sender == CabinetNav)
             LoadCabinetCommerceOnOpen();
+        SupportPage.Visibility = sender == SupportNav ? Visibility.Visible : Visibility.Collapsed;
+        if (sender == SupportNav)
+            LoadSupportOnOpen();
         SettingsPage.Visibility = sender == SettingsNav ? Visibility.Visible : Visibility.Collapsed;
         DiagnosticsPage.Visibility = sender == DiagnosticsNav ? Visibility.Visible : Visibility.Collapsed;
         if (sender == DiagnosticsNav)
@@ -220,6 +223,7 @@ public partial class MainWindow : Window
         ProbeRouteButton.IsEnabled = ProbeRouteInput.IsEnabled = idle && !AlternativeSession;
         UpdateSettingsControls(idle, connected);
         UpdateCabinetControls(idle, connected);
+        UpdateSupportControls(idle);
         UpdateRoutingControls(idle);
         bool editableProfiles = editable && profilesReadable;
         var profile = Current;

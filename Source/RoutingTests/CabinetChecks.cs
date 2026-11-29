@@ -30,6 +30,16 @@ internal static class CabinetChecks
         var catalog = await api.GetPurchaseOptionsAsync(null, tokens.AccessToken, ct);
         _ = await api.GetPendingPaymentsAsync(tokens.AccessToken, ct);
         _ = await api.GetTransactionsAsync(tokens.AccessToken, ct);
+        var support = await api.GetSupportConfigAsync(tokens.AccessToken, ct);
+        int supportTickets = 0;
+        if (support.TicketsEnabled)
+        {
+            var tickets = await api.GetTicketsAsync(1, tokens.AccessToken, ct);
+            supportTickets = tickets.Total;
+            if (tickets.Items.FirstOrDefault() is { } ticket)
+                _ = await api.GetTicketAsync(ticket.Id, tokens.AccessToken, ct);
+        }
+        Console.WriteLine($"PASS Support live GET-only: tickets enabled={support.TicketsEnabled}, contact available={support.ContactAddress is not null}, tickets={supportTickets}. No messages or files sent.");
         int verified = 0;
         foreach (var plan in plans.Subscriptions.Take(6))
         {

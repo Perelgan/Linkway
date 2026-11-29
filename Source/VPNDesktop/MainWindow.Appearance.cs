@@ -117,7 +117,7 @@ public partial class MainWindow
         SidebarLayout.ColumnDefinitions[1].Width = horizontal ? new GridLength(1, GridUnitType.Star) : new GridLength(0);
         Grid.SetRow(SidebarStatus, horizontal ? 0 : 2);
         Grid.SetColumn(SidebarStatus, horizontal ? 1 : 0);
-        Grid.SetColumnSpan(NavigationItems, horizontal ? 2 : 1);
+        Grid.SetColumnSpan(NavigationHost, horizontal ? 2 : 1);
         SidebarStatus.HorizontalAlignment = horizontal ? HorizontalAlignment.Right : HorizontalAlignment.Stretch;
         SidebarStatus.Padding = horizontal ? new Thickness(10, 4, 10, 4) : icons ? new Thickness(0, 10, 0, 10) : new Thickness(12, 10, 12, 10);
         BrandPanel.Margin = horizontal ? new Thickness(0, 0, 0, 8) : new Thickness(icons ? 4 : 5, 2, 0, 30);
@@ -136,8 +136,9 @@ public partial class MainWindow
         SidebarSpeed.Margin = horizontal ? new Thickness(14, 0, 0, 0) : new Thickness(15, 0, 0, 0);
         ConnectionLabel.Visibility = SidebarSpeed.Visibility = icons ? Visibility.Collapsed : Visibility.Visible;
         StatusDot.Margin = icons ? new Thickness() : new Thickness(0, 0, 8, 0);
-        NavigationItems.Rows = horizontal ? 1 : 6;
-        NavigationItems.Columns = horizontal ? 6 : 1;
+        int navigationCount = NavigationItems.Children.Count;
+        NavigationItems.Rows = horizontal ? 1 : navigationCount;
+        NavigationItems.Columns = horizontal ? navigationCount : 1;
         foreach (var button in NavigationItems.Children.OfType<RadioButton>())
         {
             button.Height = horizontal && !icons ? 62 : 47;

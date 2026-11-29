@@ -54,7 +54,16 @@ internal sealed partial class CabinetApi
         MaxResponseContentBufferSize = 2 * 1024 * 1024
     };
     private readonly HttpClient http;
-    internal CabinetApi(HttpClient? client = null) => http = client ?? SharedHttp;
+    private static readonly HttpClient SharedUploadHttp = new(new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false })
+    {
+        Timeout = TimeSpan.FromSeconds(90), MaxResponseContentBufferSize = 2 * 1024 * 1024
+    };
+    private readonly HttpClient uploadHttp;
+    internal CabinetApi(HttpClient? client = null)
+    {
+        http = client ?? SharedHttp;
+        uploadHttp = client ?? SharedUploadHttp;
+    }
     private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web)
     {
         PropertyNamingPolicy = JsonNamingPolicy.SnakeCaseLower
@@ -186,11 +195,13 @@ internal sealed partial class CabinetApi
             request.Headers.Add("Cookie", "csrf_token=" + csrf);
             request.Headers.Add("X-CSRF-Token", csrf);
         }
-        if (body is not null)
+        if (body is HttpContent content)
+            request.Content = content;
+        else if (body is not null)
             request.Content = JsonContent.Create(body, options: Json);
         try
         {
-            return await http.SendAsync(request, ct);
+            return await (body is HttpContent ? uploadHttp : http).SendAsync(request, ct);
         }
         catch (HttpRequestException)
         {

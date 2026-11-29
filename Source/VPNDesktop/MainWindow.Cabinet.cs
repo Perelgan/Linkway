@@ -154,6 +154,7 @@ public partial class MainWindow
         cabinetSession = null;
         cabinetAccessToken = null;
         ClearCabinetCommerce();
+        ClearSupport();
         try
         {
             if (activeServer?.Source.CabinetPlanId is not null)

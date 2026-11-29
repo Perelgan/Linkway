@@ -2,13 +2,14 @@ using System.Globalization;
 using System.IO;
 using System.Net.Http;
 using System.Net;
+using System.Text.Json.Serialization;
 
 namespace VPNDesktop;
 
 internal sealed partial class CabinetApi
 {
     public sealed record Balance(long? BalanceKopeks);
-    public sealed record Page<T>(T[] Items, int Total, int PageNumber = 1, int Pages = 1);
+    public sealed record Page<T>(T[] Items, int Total, [property: JsonPropertyName("page")] int PageNumber = 1, int Pages = 1);
     public sealed record Transaction(long Id, string Type, long AmountKopeks, string? Description,
         bool IsCompleted, DateTimeOffset CreatedAt)
     {

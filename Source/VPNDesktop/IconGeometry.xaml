@@ -21,6 +21,7 @@
                   Figures="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>
     <PathGeometry x:Key="LucidePower" Figures="M12 2v10 M18.4 6.6a9 9 0 1 1-12.77.04"/>
     <PathGeometry x:Key="LucidePlus" Figures="M5 12h14 M12 5v14"/>
+    <PathGeometry x:Key="SupportHeadset" Figures="M3,14 V11 A9,9 0 0 1 21,11 V14 M21,14 V17 A4,4 0 0 1 17,21 H13 M3,11 H5 A2,2 0 0 1 7,13 V15 A2,2 0 0 1 5,17 H3 Z M21,11 H19 A2,2 0 0 0 17,13 V15 A2,2 0 0 0 19,17 H21 Z"/>
     <PathGeometry x:Key="LucideRefresh"
                   Figures="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8 M21 3v5h-5 M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16 M8 16H3v5"/>
     <PathGeometry x:Key="LucideActivity"

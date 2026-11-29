@@ -28,7 +28,8 @@ public partial class MainWindow
         if (!SystemParameters.ClientAreaAnimation)
             return;
         FrameworkElement page = sender == ConnectionNav ? ConnectionPage : sender == ProfilesNav ? ProfilesPage
-            : sender == CabinetNav ? CabinetPage : sender == RoutingNav ? RoutingPage : sender == DiagnosticsNav ? DiagnosticsPage : SettingsPage;
+            : sender == CabinetNav ? CabinetPage : sender == SupportNav ? SupportPage
+            : sender == RoutingNav ? RoutingPage : sender == DiagnosticsNav ? DiagnosticsPage : SettingsPage;
         page.BeginAnimation(OpacityProperty, new DoubleAnimation(0.7, 1, TimeSpan.FromMilliseconds(170))
         {
             FillBehavior = FillBehavior.Stop,

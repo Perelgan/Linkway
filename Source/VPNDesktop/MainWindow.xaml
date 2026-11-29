@@ -29,7 +29,8 @@
                     <TextBlock x:Name="BrandName" Text="Linkway" FontSize="17" FontWeight="SemiBold"
                                VerticalAlignment="Center" Margin="10,0,0,0"/>
                 </StackPanel>
-                <UniformGrid x:Name="NavigationItems" Grid.Row="1" Rows="6" Columns="1" VerticalAlignment="Top" AutomationProperties.Name="Разделы">
+                <ScrollViewer x:Name="NavigationHost" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <UniformGrid x:Name="NavigationItems" Rows="7" Columns="1" VerticalAlignment="Top" AutomationProperties.Name="Разделы">
                     <RadioButton x:Name="ConnectionNav" GroupName="Navigation" Style="{StaticResource NavButton}"
                                  Checked="NavigationChanged" AutomationProperties.Name="Подключение">
                         <StackPanel Orientation="Horizontal">
@@ -63,6 +64,14 @@
                             <TextBlock Text="Аккаунт" FontWeight="SemiBold"/>
                         </StackPanel>
                     </RadioButton>
+                    <RadioButton x:Name="SupportNav" GroupName="Navigation" Style="{StaticResource NavButton}"
+                                 Checked="NavigationChanged" AutomationProperties.Name="Поддержка">
+                        <StackPanel Orientation="Horizontal">
+                            <Path Style="{StaticResource IconPath}" Data="{StaticResource SupportHeadset}" Margin="0,0,11,0"
+                                  Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=RadioButton}}"/>
+                            <TextBlock Text="Поддержка" FontWeight="SemiBold"/>
+                        </StackPanel>
+                    </RadioButton>
                     <RadioButton x:Name="DiagnosticsNav" GroupName="Navigation" Style="{StaticResource NavButton}"
                                  Checked="NavigationChanged" AutomationProperties.Name="Диагностика">
                         <StackPanel Orientation="Horizontal">
@@ -80,6 +89,7 @@
                         </StackPanel>
                     </RadioButton>
                 </UniformGrid>
+                </ScrollViewer>
                 <Border x:Name="SidebarStatus" Grid.Row="2" Background="{DynamicResource Field}" BorderBrush="{DynamicResource Line}" ToolTip="{Binding Text, ElementName=ConnectionLabel}"
                         BorderThickness="1" CornerRadius="10" Padding="12,10">
                     <StackPanel>
@@ -365,22 +375,23 @@
                                             TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,12,0,12"/>
                                         <Button x:Name="CabinetLastPaymentButton" Content="Открыть созданный платёж" Click="OpenLastCabinetPayment"
                                             Visibility="Collapsed" HorizontalAlignment="Left" Margin="0,0,0,12"/>
-                                        <Expander x:Name="CabinetPaymentsSection" Header="Последние платежи" IsExpanded="False">
+                                        <Expander x:Name="CabinetPaymentsSection" Header="История платежей" IsExpanded="False">
                                             <StackPanel Margin="0,12,0,0">
+                                                <TextBlock Text="Платежи" Style="{StaticResource Label}"/>
                                                 <ComboBox x:Name="CabinetPendingPayments" DisplayMemberPath="Label" SelectionChanged="CabinetPendingPaymentChanged"
                                                     AutomationProperties.Name="Последние платежи" Margin="0,0,0,8"/>
                                                 <WrapPanel>
                                                     <Button x:Name="CabinetOpenPaymentButton" Content="Открыть оплату" Click="OpenCabinetPayment" Margin="0,0,6,6"/>
                                                     <Button x:Name="CabinetCheckPaymentButton" Content="Проверить платёж" Click="CheckCabinetPayment" Margin="0,0,6,6"/>
                                                 </WrapPanel>
+                                                <Border Height="1" Background="{DynamicResource Line}" Margin="0,12,0,14"/>
+                                                <TextBlock Text="Последние 20 операций" Style="{StaticResource Label}"/>
+                                                <ItemsControl x:Name="CabinetTransactions">
+                                                    <ItemsControl.ItemTemplate>
+                                                        <DataTemplate><TextBlock Text="{Binding Label}" TextWrapping="Wrap" Margin="0,4"/></DataTemplate>
+                                                    </ItemsControl.ItemTemplate>
+                                                </ItemsControl>
                                             </StackPanel>
-                                        </Expander>
-                                        <Expander Header="Последние 20 операций" Margin="0,12,0,0">
-                                            <ItemsControl x:Name="CabinetTransactions">
-                                                <ItemsControl.ItemTemplate>
-                                                    <DataTemplate><TextBlock Text="{Binding Label}" TextWrapping="Wrap" Margin="0,4"/></DataTemplate>
-                                                </ItemsControl.ItemTemplate>
-                                            </ItemsControl>
                                         </Expander>
                                     </StackPanel>
                                 </StackPanel>
@@ -445,6 +456,128 @@
                                     </StackPanel>
                                 </StackPanel>
                             </Expander>
+                        </local:SettingsColumns>
+                    </StackPanel>
+                    <StackPanel x:Name="SupportPage" Visibility="Collapsed" AutomationProperties.Name="Страница поддержки">
+                        <TextBlock Style="{StaticResource PageTitle}" Text="Поддержка"/>
+                        <TextBlock x:Name="SupportStatus" Text="Войдите в аккаунт, чтобы обращаться в поддержку."
+                            TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,0,0,14" AutomationProperties.LiveSetting="Polite"/>
+                        <WrapPanel Margin="0,0,0,14">
+                            <Button x:Name="SupportLoginButton" Content="Войти в аккаунт" Click="OpenSupportLogin" Margin="0,0,6,6"/>
+                            <Button x:Name="SupportRefreshButton" Content="Обновить" Click="RefreshSupport" Margin="0,0,6,6"/>
+                            <Button x:Name="SupportNewButton" Content="Новое обращение" Click="NewSupportTicket" Margin="0,0,6,6"
+                                Style="{StaticResource PrimaryButton}"/>
+                            <Button x:Name="SupportContactButton" Content="Связаться с поддержкой" Click="OpenSupportContact"
+                                Margin="0,0,6,6" Visibility="Collapsed"/>
+                            <Button x:Name="SupportWebButton" Content="Открыть в кабинете" Click="OpenWebSupport" Margin="0,0,0,6"/>
+                        </WrapPanel>
+                        <Border x:Name="SupportNewTicketForm" Style="{StaticResource Card}" Visibility="Collapsed" Margin="0,0,0,16">
+                            <StackPanel>
+                                <TextBlock Text="Новое обращение" Style="{StaticResource SectionTitle}"/>
+                                <TextBlock Text="Тема" Style="{StaticResource Label}"/>
+                                <TextBox x:Name="SupportNewTitle" MaxLength="255" AutomationProperties.Name="Тема обращения" Margin="0,0,0,12"/>
+                                <TextBlock Text="Сообщение" Style="{StaticResource Label}"/>
+                                <TextBox x:Name="SupportNewMessage" MaxLength="4000" AcceptsReturn="True" TextWrapping="Wrap"
+                                    Height="140" VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Сообщение нового обращения"/>
+                                <Button Content="Прикрепить файлы…" Click="AttachNewSupportFiles" HorizontalAlignment="Left" Margin="0,12,0,8"/>
+                                <TextBlock Text="До 10 файлов, каждый не более 10 МБ." Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
+                                <ItemsControl x:Name="SupportNewAttachments" Margin="0,8,0,0">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <DockPanel Margin="0,3">
+                                                <Button Content="Убрать" Click="RemoveSupportAttachment" Tag="{Binding}" DockPanel.Dock="Right" Style="{StaticResource RowAction}" Margin="8,0,0,0"/>
+                                                <TextBlock Text="{Binding Label}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                            </DockPanel>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <WrapPanel Margin="0,12,0,0">
+                                    <Button x:Name="SupportCreateButton" Content="Отправить обращение" Click="CreateSupportTicket"
+                                        Style="{StaticResource PrimaryButton}" Margin="0,0,6,0"/>
+                                    <Button Content="Отмена" Click="CancelNewSupportTicket"/>
+                                </WrapPanel>
+                            </StackPanel>
+                        </Border>
+                        <local:SettingsColumns x:Name="SupportContent" Visibility="Collapsed">
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock Text="Мои обращения" Style="{StaticResource SectionTitle}"/>
+                                    <TextBlock x:Name="SupportEmptyNote" Text="Обращений пока нет." Foreground="{DynamicResource Muted}"
+                                        TextWrapping="Wrap" Margin="0,0,0,12"/>
+                                    <ListBox x:Name="SupportTicketsList" Style="{StaticResource DarkList}" ItemContainerStyle="{StaticResource ChoiceItem}"
+                                        MaxHeight="380" SelectionChanged="SupportTicketChanged" AutomationProperties.Name="Обращения в поддержку">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Margin="4,6">
+                                                    <TextBlock Text="{Binding DisplayTitle}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                                    <TextBlock Text="{Binding Summary}" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,5,0,0"/>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                    <WrapPanel Margin="0,12,0,0">
+                                        <Button x:Name="SupportPreviousButton" Content="Назад" Click="PreviousSupportPage" Margin="0,0,8,0"/>
+                                        <TextBlock x:Name="SupportPageLabel" VerticalAlignment="Center" Margin="0,0,8,0"/>
+                                        <Button x:Name="SupportNextButton" Content="Далее" Click="NextSupportPage"/>
+                                    </WrapPanel>
+                                </StackPanel>
+                            </Border>
+                            <Border Style="{StaticResource Card}">
+                                <StackPanel>
+                                    <TextBlock x:Name="SupportThreadTitle" Text="Выберите обращение" Style="{StaticResource SectionTitle}" TextWrapping="Wrap"/>
+                                    <TextBlock x:Name="SupportThreadState" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                                    <ScrollViewer x:Name="SupportThreadScroll" VerticalScrollBarVisibility="Auto" MaxHeight="380" Margin="0,0,0,14">
+                                        <ItemsControl x:Name="SupportMessages">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <Border x:Name="MessageSurface" Background="{DynamicResource Field}" CornerRadius="8" Padding="12" Margin="0,0,0,10">
+                                                        <StackPanel>
+                                                            <DockPanel>
+                                                                <TextBlock Text="{Binding TimeLabel}" DockPanel.Dock="Right" FontSize="12" Foreground="{DynamicResource Muted}" Margin="8,0,0,0"/>
+                                                                <TextBlock Text="{Binding Author}" FontWeight="SemiBold"/>
+                                                            </DockPanel>
+                                                            <TextBlock Text="{Binding Body}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                                            <ItemsControl ItemsSource="{Binding Attachments}" Margin="0,8,0,0">
+                                                                <ItemsControl.ItemTemplate>
+                                                                    <DataTemplate>
+                                                                        <Button Content="{Binding Label}" Tag="{Binding}" Click="OpenSupportAttachment"
+                                                                            Style="{StaticResource RowAction}" HorizontalAlignment="Left" Margin="0,0,0,6"
+                                                                            ToolTip="Открыть вложение"/>
+                                                                    </DataTemplate>
+                                                                </ItemsControl.ItemTemplate>
+                                                            </ItemsControl>
+                                                        </StackPanel>
+                                                    </Border>
+                                                    <DataTemplate.Triggers>
+                                                        <DataTrigger Binding="{Binding IsFromAdmin}" Value="True">
+                                                            <Setter TargetName="MessageSurface" Property="Background" Value="{DynamicResource Selected}"/>
+                                                        </DataTrigger>
+                                                    </DataTemplate.Triggers>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </ScrollViewer>
+                                    <TextBlock Text="Ответ" Style="{StaticResource Label}"/>
+                                    <TextBox x:Name="SupportReplyText" MaxLength="4000" AcceptsReturn="True" TextWrapping="Wrap" Height="110"
+                                        VerticalScrollBarVisibility="Auto" AutomationProperties.Name="Ответ в поддержку" Margin="0,0,0,12"/>
+                                    <StackPanel x:Name="SupportReplyFilesPanel" Margin="0,0,0,12">
+                                        <Button Content="Прикрепить файлы…" Click="AttachReplySupportFiles" HorizontalAlignment="Left" Margin="0,0,0,8"/>
+                                        <TextBlock Text="До 10 файлов, каждый не более 10 МБ." Foreground="{DynamicResource Muted}" TextWrapping="Wrap"/>
+                                        <ItemsControl x:Name="SupportReplyAttachments" Margin="0,8,0,0">
+                                            <ItemsControl.ItemTemplate>
+                                                <DataTemplate>
+                                                    <DockPanel Margin="0,3">
+                                                        <Button Content="Убрать" Click="RemoveSupportAttachment" Tag="{Binding}" DockPanel.Dock="Right" Style="{StaticResource RowAction}" Margin="8,0,0,0"/>
+                                                        <TextBlock Text="{Binding Label}" TextWrapping="Wrap" VerticalAlignment="Center"/>
+                                                    </DockPanel>
+                                                </DataTemplate>
+                                            </ItemsControl.ItemTemplate>
+                                        </ItemsControl>
+                                    </StackPanel>
+                                    <Button x:Name="SupportReplyButton" Content="Отправить" Click="ReplySupportTicket" HorizontalAlignment="Left"
+                                        Style="{StaticResource PrimaryButton}"/>
+                                </StackPanel>
+                            </Border>
                         </local:SettingsColumns>
                     </StackPanel>
                     <StackPanel x:Name="RoutingPage" Visibility="Collapsed" AutomationProperties.Name="Страница маршрутизации">

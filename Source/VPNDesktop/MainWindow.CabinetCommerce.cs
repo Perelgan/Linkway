@@ -332,7 +332,7 @@ public partial class MainWindow
             return;
         }
         CabinetPaymentsSection.IsExpanded = true;
-        SetCabinetStatus("Платёж создан. Завершите оплату в браузере; кнопка «Проверить платёж» находится в «Последних платежах».");
+        SetCabinetStatus("Платёж создан. Завершите оплату в браузере; кнопка «Проверить платёж» находится в «Истории платежей».");
         await LoadCabinetWalletAsync();
     });
 
