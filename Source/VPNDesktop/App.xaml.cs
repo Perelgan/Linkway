@@ -1,5 +1,7 @@
+using System.IO;
 using System.Security.Principal;
 using System.Windows;
+using Microsoft.Win32;
 
 namespace VPNDesktop;
 
@@ -23,6 +25,7 @@ public partial class App : Application
             return;
         }
 
+        UpdateInstalledVersion();
         var window = new MainWindow(preview: false, windowsStartup: windowsStartup);
         MainWindow = window;
         if (windowsStartup)
@@ -42,6 +45,24 @@ public partial class App : Application
             window.ShowActivated = true;
             window.ShowInTaskbar = true;
         }
+    }
+
+    private static void UpdateInstalledVersion()
+    {
+        try
+        {
+            using var entry = Registry.CurrentUser.OpenSubKey(
+                @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Linkway", writable: true);
+            string installation = Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..")));
+            if (entry?.GetValue("InstallLocation") is string location &&
+                string.Equals(Path.TrimEndingDirectorySeparator(location), installation, StringComparison.OrdinalIgnoreCase))
+            {
+                string version = GitHubUpdates.InstalledRelease.ToString();
+                if (!Equals(entry.GetValue("DisplayVersion"), version))
+                    entry.SetValue("DisplayVersion", version);
+            }
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.SecurityException) { }
     }
 
     protected override void OnExit(ExitEventArgs e)

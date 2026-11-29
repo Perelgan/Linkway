@@ -1,10 +1,13 @@
 [CmdletBinding()]
 param(
     [string] $OutputDirectory = (Join-Path $PSScriptRoot 'dist\VPNDesktop'),
-    [switch] $ReleaseArchive
+    [switch] $ReleaseArchive,
+    [switch] $Installer,
+    [string] $InstallerCompiler = 'makensis.exe'
 )
 
 $ErrorActionPreference = 'Stop'
+if ($Installer) { $ReleaseArchive = $true }
 $project = Join-Path $PSScriptRoot 'VPNDesktop\VPNDesktop.csproj'
 $cache = Join-Path $PSScriptRoot 'build-cache'
 $bundle = [IO.Path]::GetFullPath($OutputDirectory)
@@ -70,4 +73,7 @@ if ($ReleaseArchive) {
     $archive = Join-Path (Split-Path -Parent $bundle) 'VPNDesktop-win-x64.zip'
     Compress-Archive -LiteralPath $bundle -DestinationPath $archive -Force
     & (Join-Path $PSScriptRoot 'write-update-manifest.ps1') -Archive $archive
+    if ($Installer) {
+        & (Join-Path $PSScriptRoot 'build-installer.ps1') -BundleDirectory $bundle -Compiler $InstallerCompiler
+    }
 }
