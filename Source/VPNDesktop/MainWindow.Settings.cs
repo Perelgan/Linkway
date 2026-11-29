@@ -88,13 +88,15 @@ public partial class MainWindow
 
     private void UpdateSettingsControls(bool idle, bool connected)
     {
-        NetworkSettings.IsEnabled = idle && !backgroundUnavailable && SelectedCore == CoreKind.Mihomo && !AlternativeSession;
+        UpdateNetworkSettingsControls(idle && !backgroundUnavailable, session?.Core ?? SelectedCore, AlternativeSession);
         ConnectionCore.IsEnabled = idle && !connected && !killSwitch && !backgroundUnavailable;
         bool alternative = (session?.Core ?? SelectedCore) != CoreKind.Mihomo;
         ConnectionCore.SelectedIndex = (int)(session?.Core ?? SelectedCore);
         ConnectionCoreNote.Visibility = alternative ? Visibility.Visible : Visibility.Collapsed;
-        ConnectionCoreNote.Text = "Экспериментальные режимы PROXY и TUN с ручным выбором сервера. " +
-            "Ядро скачивается при первом подключении. Маршрутизация подписки преобразуется автоматически. Расширенные настройки DNS доступны с Mihomo.";
+        ConnectionCoreNote.Text = "Экспериментальные режимы PROXY и TUN. " +
+            "Ядро скачивается при первом подключении. Маршрутизация подписки преобразуется автоматически. " +
+            ((session?.Core ?? SelectedCore) == CoreKind.SingBox ? "DNS можно изменить в разделе «DNS и выбор сервера»." :
+                "Расширенные настройки DNS этого адаптера пока недоступны.");
         KillSwitchToggle.IsEnabled = idle && !connected && !killSwitch && !backgroundUnavailable && TunMode.IsChecked == true;
         KillSwitchRelease.IsEnabled = idle && !connected && killSwitch;
         KillSwitchRelease.Visibility = !connected && killSwitch ? Visibility.Visible : Visibility.Collapsed;

@@ -66,6 +66,7 @@ internal static class UiSmoke
                 var diagnostics = (RadioButton)window.FindName("DiagnosticsNav");
                 if (((StackPanel)diagnostics.Content).Children.OfType<Path>().Single().Stroke is null)
                     throw new InvalidOperationException("The diagnostic navigation icon has no stroke.");
+                VerifyDnsEditors(window);
                 if (screenshotDirectory is not null)
                     CapturePages(window, screenshotDirectory);
                 Console.WriteLine("PASS WPF pages and routing dialog controls render in both themes");
@@ -77,6 +78,39 @@ internal static class UiSmoke
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
         return completion.Task;
+    }
+
+    private static void VerifyDnsEditors(MainWindow window)
+    {
+        ((RadioButton)window.FindName("SettingsNav")).IsChecked = true;
+        var expander = (Expander)window.FindName("AdvancedNetworkSettings");
+        var dns = (TextBox)window.FindName("ResolversBox");
+        var domains = (TextBox)window.FindName("DomainResolversBox");
+        foreach (bool light in new[] { false, true })
+        {
+            window.ApplyTheme(light);
+            window.UpdateNetworkSettingsControls(true, CoreKind.SingBox, true);
+            expander.IsExpanded = false;
+            Render((FrameworkElement)window.Content);
+            var header = (System.Windows.Controls.Primitives.ToggleButton)expander.Template.FindName("HeaderButton", expander);
+            var peer = new System.Windows.Automation.Peers.ToggleButtonAutomationPeer(header);
+            var toggle = (System.Windows.Automation.Provider.IToggleProvider)peer.GetPattern(System.Windows.Automation.Peers.PatternInterface.Toggle);
+            toggle.Toggle();
+            Render((FrameworkElement)window.Content);
+            var content = (ContentPresenter)expander.Template.FindName("ExpandedContent", expander);
+            if (!expander.IsExpanded || content.Visibility != Visibility.Visible || content.Content != expander.Content ||
+                !dns.IsEnabled || dns.IsReadOnly || domains.IsReadOnly || !((Button)window.FindName("SaveNetworkButton")).IsEnabled)
+                throw new InvalidOperationException("sing-box DNS fields must expand and remain editable during a session.");
+            toggle.Toggle();
+            if (expander.IsExpanded)
+                throw new InvalidOperationException("The DNS section did not collapse.");
+            window.UpdateNetworkSettingsControls(true, CoreKind.Xray, false);
+            if (!dns.IsReadOnly || !header.IsEnabled)
+                throw new InvalidOperationException("Unsupported DNS editors should be read-only without disabling the whole section.");
+            window.UpdateNetworkSettingsControls(true, CoreKind.Mihomo, false);
+            if (dns.IsReadOnly || !((CheckBox)window.FindName("FakeIpToggle")).IsEnabled)
+                throw new InvalidOperationException("Mihomo DNS settings must remain editable.");
+        }
     }
 
     private static void VerifySubscriptionGroupScrolling(MainWindow window)

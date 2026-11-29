@@ -7,6 +7,12 @@ using System.Text.Json;
 using System.Xml.Linq;
 using VPNDesktop;
 
+if (args.Contains("--dns-config", StringComparer.Ordinal))
+{
+    DnsConfigChecks.Run();
+    return;
+}
+
 if (args.Contains("--ui", StringComparer.Ordinal))
 {
     int screenshots = Array.IndexOf(args, "--screenshots");

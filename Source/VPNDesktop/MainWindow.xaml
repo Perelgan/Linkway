@@ -735,6 +735,7 @@
                         <Border x:Name="NetworkSettings" Style="{StaticResource Card}" Margin="0,0,0,16">
                             <StackPanel>
                                 <TextBlock Style="{StaticResource SectionTitle}" Text="DNS и выбор сервера"/>
+                                <TextBlock x:Name="NetworkSettingsNote" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,0,0,12" Visibility="Collapsed"/>
                                 <TextBlock Style="{StaticResource Label}" Text="Серверы выбранного источника"/>
                                 <ComboBox x:Name="ServerStrategyBox" Style="{StaticResource RoutingSelect}" Margin="0,0,0,12">
                                     <ComboBoxItem Content="Выбранный сервер"/>
@@ -755,7 +756,7 @@
                                         <TextBox x:Name="RuleSetsBox" AcceptsReturn="True" Height="82" MaxLength="8192" VerticalScrollBarVisibility="Auto"/>
                                     </StackPanel>
                                 </Expander>
-                                <Button Content="Сохранить сетевые настройки" Click="SaveNetworkSettings" HorizontalAlignment="Left"/>
+                                <Button x:Name="SaveNetworkButton" Content="Сохранить сетевые настройки" Click="SaveNetworkSettings" HorizontalAlignment="Left"/>
                             </StackPanel>
                         </Border>
                         <Border Style="{StaticResource Card}">

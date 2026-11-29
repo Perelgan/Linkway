@@ -23,10 +23,7 @@ internal static class SingBoxConfig
         {
             log = new { level = "warn" },
             inbounds,
-            dns = new { servers = new object[] {
-                new { type = "https", tag = "bootstrap", server = "1.1.1.1", path = "/dns-query" },
-                new { type = "https", tag = "remote", server = "1.1.1.1", path = "/dns-query", detour = Main }
-            }, final = "remote" },
+            dns = SingBoxDns.Build(config.Network),
             outbounds = SingBoxRouting.Outbounds(plan),
             route = new { rules, final = Main, rule_set = ruleSets, find_process = true, auto_detect_interface = true, default_domain_resolver = "bootstrap" },
             experimental = new { clash_api = new { external_controller = $"127.0.0.1:{controller}", secret } }
