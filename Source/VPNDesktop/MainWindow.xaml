@@ -879,22 +879,14 @@
                                     <Expander x:Name="CoreVersionsSection" Header="Версии ядер" IsExpanded="False" Margin="0,20,0,0"
                                               Expanded="PageSectionChanged" Collapsed="PageSectionChanged">
                                         <StackPanel Margin="0,16,0,0">
-                                            <TextBlock Style="{StaticResource Label}" Text="Ядро"/>
-                                            <ComboBox x:Name="CoreVersionKind" SelectedIndex="0" SelectionChanged="CoreVersionKindChanged"
-                                                      AutomationProperties.Name="Ядро для выбора версии" Margin="0,0,0,12">
-                                                <ComboBoxItem Content="Mihomo"/>
-                                                <ComboBoxItem Content="sing-box"/>
-                                                <ComboBoxItem Content="Xray"/>
-                                            </ComboBox>
-                                            <TextBlock x:Name="CoreVersionLabel" Foreground="{DynamicResource Accent}" TextWrapping="Wrap" Margin="0,0,0,12"/>
-                                            <ComboBox x:Name="CoreBuilds" Style="{StaticResource RoutingSelect}" DisplayMemberPath="Label"
-                                                      SelectionChanged="CoreBuildChanged" AutomationProperties.Name="Версия выбранного ядра"/>
-                                            <TextBlock x:Name="CoreUpdateStatus" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"
-                                                       Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
-                                            <WrapPanel Margin="0,12,0,0">
-                                                <Button x:Name="FindCoreBuildsButton" Content="Проверить версии ядра" Click="FindCoreBuilds" Margin="0,0,8,4"/>
-                                                <Button x:Name="InstallCoreBuildButton" Content="Выбрать ядро" Click="InstallCoreBuild" Margin="0,0,0,4"/>
-                                            </WrapPanel>
+                                            <local:CoreVersionPicker x:Name="MihomoCorePicker" Tag="Mihomo"
+                                                                     FindRequested="FindCoreBuilds" InstallRequested="InstallCoreBuild" BuildChanged="CoreBuildChanged"/>
+                                            <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Margin="0,20,0,20"/>
+                                            <local:CoreVersionPicker x:Name="SingBoxCorePicker" Tag="sing-box"
+                                                                     FindRequested="FindCoreBuilds" InstallRequested="InstallCoreBuild" BuildChanged="CoreBuildChanged"/>
+                                            <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Margin="0,20,0,20"/>
+                                            <local:CoreVersionPicker x:Name="XrayCorePicker" Tag="Xray"
+                                                                     FindRequested="FindCoreBuilds" InstallRequested="InstallCoreBuild" BuildChanged="CoreBuildChanged"/>
                                         </StackPanel>
                                     </Expander>
                                 </StackPanel>

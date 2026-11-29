@@ -136,7 +136,7 @@ public partial class MainWindow
             UpdateStatus.Text = "Нажмите «Проверить обновления», чтобы загрузить сборки.";
         LoadNetworkSettings();
         LoadDesktopSettings();
-        ShowCoreBuilds([]);
+        ShowCurrentCoreBuilds();
         DeveloperModeToggle.IsChecked = clientSettings.DeveloperMode;
         InitializeAppearance();
         UpdateAtStartup.IsChecked = clientSettings.CheckUpdatesAtStartup;

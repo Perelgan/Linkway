@@ -62,7 +62,9 @@ internal static class UiSmoke
                     window.FindName("DeveloperModeToggle") is not CheckBox ||
                     window.FindName("CloseActionBox") is not ComboBox ||
                     window.FindName("AdvancedNetworkSettings") is not Expander { IsExpanded: false, Header: "Для продвинутых" } ||
-                    window.FindName("CoreBuilds") is not ComboBox)
+                    window.FindName("MihomoCorePicker") is not CoreVersionPicker ||
+                    window.FindName("SingBoxCorePicker") is not CoreVersionPicker ||
+                    window.FindName("XrayCorePicker") is not CoreVersionPicker)
                     throw new InvalidOperationException("Connection and kernel settings controls do not match the default layout.");
                 var diagnostics = (RadioButton)window.FindName("DiagnosticsNav");
                 if (((StackPanel)diagnostics.Content).Children.OfType<Path>().Single().Stroke is null)
@@ -375,18 +377,33 @@ internal static class UiSmoke
         section.IsExpanded = true;
         if (!Equals(section.Header, "Версии ядер"))
             throw new InvalidOperationException("Core versions must be nested under Updates.");
-        var kind = (ComboBox)window.FindName("CoreVersionKind");
-        var choices = (ComboBox)window.FindName("CoreBuilds");
-        foreach (var (index, name) in new[] { (0, "Mihomo"), (1, "sing-box"), (2, "Xray") })
-        {
-            kind.SelectedIndex = index;
-            window.ShowCurrentCoreBuilds();
-            Render((FrameworkElement)window.Content);
-            if (!((TextBlock)window.FindName("CoreVersionLabel")).Text.StartsWith(name, StringComparison.Ordinal) || choices.Items.Count == 0 || choices.SelectedItem is null)
-                throw new InvalidOperationException($"The version picker lost {name} or its default selection.");
-        }
-        kind.SelectedIndex = 0;
         window.ShowCurrentCoreBuilds();
+        Render((FrameworkElement)window.Content);
+        var mihomo = (CoreVersionPicker)window.FindName("MihomoCorePicker");
+        var singBox = (CoreVersionPicker)window.FindName("SingBoxCorePicker");
+        var xray = (CoreVersionPicker)window.FindName("XrayCorePicker");
+        foreach (var (picker, name) in new[] { (mihomo, "Mihomo"), (singBox, "sing-box"), (xray, "Xray") })
+        {
+            if (picker.Visibility != Visibility.Visible || !Equals(picker.Tag, name) || picker.Builds.Items.Count == 0 || picker.Builds.SelectedItem is null || picker.Builds.ActualWidth < 200)
+                throw new InvalidOperationException($"The independent {name} version picker is missing or hidden: width={picker.Builds.ActualWidth}, items={picker.Builds.Items.Count}.");
+        }
+        window.ShowCoreBuilds([new(new Version(1, 19, 35), "fixture.zip", new byte[32], 1)]);
+        window.ShowAlternativeCoreBuilds(CoreKind.SingBox, [new(CoreKind.SingBox, new Version(1, 14, 6), new byte[32], 1)]);
+        window.ShowAlternativeCoreBuilds(CoreKind.Xray, [new(CoreKind.Xray, new Version(26, 11, 10), new byte[32], 1)]);
+        mihomo.Builds.SelectedIndex = singBox.Builds.SelectedIndex = xray.Builds.SelectedIndex = 1;
+        var pendingMihomo = mihomo.Builds.SelectedItem;
+        var pendingSingBox = singBox.Builds.SelectedItem;
+        var pendingXray = xray.Builds.SelectedItem;
+        window.ShowAlternativeCoreBuilds(CoreKind.SingBox, [new(CoreKind.SingBox, new Version(1, 14, 7), new byte[32], 1)]);
+        if (!ReferenceEquals(mihomo.Builds.SelectedItem, pendingMihomo) || !ReferenceEquals(xray.Builds.SelectedItem, pendingXray))
+            throw new InvalidOperationException("Refreshing sing-box must preserve pending Mihomo and Xray choices.");
+        singBox.Builds.SelectedIndex = 1;
+        pendingSingBox = singBox.Builds.SelectedItem;
+        window.ShowCoreBuilds([]);
+        if (!ReferenceEquals(singBox.Builds.SelectedItem, pendingSingBox) || !ReferenceEquals(xray.Builds.SelectedItem, pendingXray))
+            throw new InvalidOperationException("Refreshing Mihomo must preserve pending alternative core choices.");
+        window.ShowAlternativeCoreBuilds(CoreKind.SingBox, []);
+        window.ShowAlternativeCoreBuilds(CoreKind.Xray, []);
         section.IsExpanded = false;
         ((Expander)window.FindName("UpdatesSection")).IsExpanded = false;
     }
@@ -703,13 +720,9 @@ internal static class UiSmoke
                         Save(layout, width, 765, $"{theme}-{width}-Updates");
                         var cores = (Expander)window.FindName("CoreVersionsSection");
                         cores.IsExpanded = true;
-                        foreach (var (coreIndex, coreName) in new[] { (0, "Mihomo"), (1, "sing-box"), (2, "Xray") })
-                        {
-                            ((ComboBox)window.FindName("CoreVersionKind")).SelectedIndex = coreIndex;
-                            window.ShowCurrentCoreBuilds();
-                            scroll.ScrollToVerticalOffset(scroll.VerticalOffset + cores.TranslatePoint(new Point(), scroll).Y - 24);
-                            Save(layout, width, 765, $"{theme}-{width}-CoreVersions-{coreName}");
-                        }
+                        window.ShowCurrentCoreBuilds();
+                        scroll.ScrollToVerticalOffset(scroll.VerticalOffset + cores.TranslatePoint(new Point(), scroll).Y - 24);
+                        Save(layout, width, 765, $"{theme}-{width}-CoreVersions");
                         cores.IsExpanded = false;
                     }
                 }
