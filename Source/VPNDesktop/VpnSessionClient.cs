@@ -8,6 +8,7 @@ internal sealed class VpnSessionClient(HostedConnection connection)
 {
     public int Port => connection.Port;
     public bool Tun => connection.Tun;
+    public CoreKind Core => connection.Core;
     public DateTimeOffset Started => connection.Started;
     public string CoreVersion => connection.CoreVersion;
     public bool AutomaticStatusSupported => connection.AutomaticStatusSupported;
@@ -38,8 +39,16 @@ internal sealed class VpnSessionClient(HostedConnection connection)
 
     public static async Task<HostedAttachment> StartAsync(HostedConfiguration configuration, Action save, CancellationToken token)
     {
-        await HostRuntime.EnsureAsync(token);
-        return await SendAsync<HostedAttachment>(new("start", configuration), token, save);
+        bool alternate = configuration.Core == CoreKind.SingBox;
+        if (alternate && HostProtocol.Exists())
+        {
+            var status = await StatusAsync(token);
+            if (status.Connected || status.Guard)
+                throw new IOException("Завершите фоновое подключение или снимите блокировку Kill Switch.");
+            await StopAsync(preserveGuard: false, token);
+        }
+        await HostRuntime.EnsureAsync(token, configuration.Core);
+        return await SendAsync<HostedAttachment>(new(alternate ? "start-sing-box" : "start", configuration), token, save);
     }
 
     public async Task ApplyRoutingAsync(HostedConfiguration configuration, Action save, CancellationToken token) =>

@@ -40,6 +40,10 @@ internal static class UiSmoke
                 }
                 if (window.FindName("CheckUpdatesButton") is not Button { Content: "Проверить обновления" })
                     throw new InvalidOperationException("The update check button is missing.");
+                if (window.FindName("ConnectionCore") is not ComboBox { SelectedIndex: 0 } cores ||
+                    cores.Items[0] is not ComboBoxItem { Content: "Mihomo" } ||
+                    cores.Items[1] is not ComboBoxItem { Content: "sing-box" })
+                    throw new InvalidOperationException("A fresh installation must offer both cores and default to Mihomo.");
                 VerifySubscriptionRulesSwitch(window);
                 VerifySubscriptionGroupScrolling(window);
                 VerifyTrafficRow(window);

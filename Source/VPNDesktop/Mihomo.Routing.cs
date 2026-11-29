@@ -359,9 +359,14 @@ internal sealed partial class Mihomo
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(TimeSpan.FromSeconds(4));
         using var snapshot = await GetAsync("connections", deadline.Token);
-        var root = snapshot.RootElement;
+        return ReadTrafficSnapshot(snapshot.RootElement, currentConfig);
+    }
+
+    internal static (long Download, long Upload, ActiveConnection[] Connections) ReadTrafficSnapshot(
+        JsonElement root, RoutingConfig? config)
+    {
         var connections = root.TryGetProperty("connections", out var entries) && entries.ValueKind == JsonValueKind.Array
-            ? entries.EnumerateArray().Select(item => ActiveConnection.From(item, currentConfig)).ToArray() : [];
+            ? entries.EnumerateArray().Select(item => ActiveConnection.From(item, config)).ToArray() : [];
         return (root.GetProperty("downloadTotal").GetInt64(), root.GetProperty("uploadTotal").GetInt64(), connections);
     }
 
@@ -450,14 +455,14 @@ internal sealed record ActiveConnection(string Id, string Host, string Ip, strin
     public string Details => string.Join("  ·  ", new[] { Process, Network.ToUpperInvariant(), Rule, Route, $"↓ {Download:N0} / ↑ {Upload:N0} Б" }
         .Where(part => part.Length != 0));
 
-    public static ActiveConnection From(JsonElement item, RoutingConfig config)
+    public static ActiveConnection From(JsonElement item, RoutingConfig? config)
     {
         var metadata = item.GetProperty("metadata");
         string route = item.TryGetProperty("chains", out var chain) && chain.ValueKind == JsonValueKind.Array
             ? string.Join(" → ", chain.EnumerateArray().Reverse().Select(value => value.GetString() ?? "")
-                .Where(alias => !config.HiddenGroups.Contains(alias) &&
+                .Where(alias => config is null || !config.HiddenGroups.Contains(alias) &&
                     (!config.ExpectedNodes.ContainsKey(alias) || config.GroupLabels.ContainsKey(alias)))
-                .Select(alias => config.GroupLabels.GetValueOrDefault(alias, alias))) : "";
+                .Select(alias => config?.GroupLabels.GetValueOrDefault(alias, alias) ?? alias)) : "";
         return new(Read(item, "id"), Read(metadata, "host"), Read(metadata, "destinationIP"),
             Read(metadata, "destinationPort"), Read(metadata, "process"), Read(metadata, "processPath"),
             Read(metadata, "network"), (Read(item, "rule") + " " + Read(item, "rulePayload")).Trim(),

@@ -11,7 +11,8 @@ public partial class MainWindow
     {
         settings ??= clientSettings;
         return new(HostedSource.From(selected.Source), selected.Node.Name, profiles.Select(HostedSource.From).ToArray(),
-            profile, settings.Network, settings.DirectLan, TunMode.IsChecked == true, KillSwitchToggle.IsChecked == true);
+            profile, settings.Network, settings.DirectLan, TunMode.IsChecked == true,
+            TunMode.IsChecked == true && KillSwitchToggle.IsChecked == true, session?.Core ?? SelectedCore);
     }
 
     private async Task ApplyLiveRoutingAsync(VpnSessionClient core, HostedConfiguration configuration, Action save)
@@ -143,9 +144,10 @@ public partial class MainWindow
         ScheduleRecovery();
         ClearBackgroundSession(interrupted: true);
         UpdateControls();
-        NotifyTray("Mihomo завершился.");
-        Message.Text = killSwitch ? "Mihomo завершился. Kill Switch удерживает блокировку сети."
-            : "Mihomo завершился. Подключение закрыто.";
+        string name = core.Core == CoreKind.SingBox ? "sing-box" : "Mihomo";
+        NotifyTray($"Ядро {name} завершилось.");
+        Message.Text = killSwitch ? $"Ядро {name} завершилось. Kill Switch удерживает блокировку сети."
+            : $"Ядро {name} завершилось. Подключение закрыто.";
     }
 
     private static bool IsHostCommunicationError(Exception error) => error is

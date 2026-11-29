@@ -155,7 +155,7 @@ internal sealed partial class Mihomo : IAsyncDisposable
         await core.GetTrafficSnapshotAsync(cancellationToken);
     }
 
-    private static (int Port, int Controller) GetPorts()
+    internal static (int Port, int Controller) GetPorts()
     {
         for (int attempt = 0; attempt < 16; attempt++)
         {
@@ -355,7 +355,7 @@ internal sealed partial class Mihomo : IAsyncDisposable
         DeleteSession(directory);
     }
 
-    private static async Task StopAsync(Process process)
+    internal static async Task StopAsync(Process process)
     {
         using (process)
         {

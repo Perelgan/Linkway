@@ -36,7 +36,7 @@ internal static class HostRuntime
         }
     }
 
-    public static async Task EnsureAsync(CancellationToken token)
+    public static async Task EnsureAsync(CancellationToken token, CoreKind kind = CoreKind.Mihomo)
     {
         if (HostProtocol.Exists())
             return;
@@ -55,7 +55,8 @@ internal static class HostRuntime
                 string name = Path.GetFileName(file);
                 if (file.Equals(appExecutable, StringComparison.OrdinalIgnoreCase) ||
                     name.Equals("mihomo.exe", StringComparison.OrdinalIgnoreCase) ||
-                    name.Equals("wintun.dll", StringComparison.OrdinalIgnoreCase))
+                    name.Equals("wintun.dll", StringComparison.OrdinalIgnoreCase) ||
+                    name.Equals(SingBoxInstallation.ExecutableName, StringComparison.OrdinalIgnoreCase))
                     continue;
                 File.Copy(file, Path.Combine(runtime, name));
             }
@@ -64,6 +65,8 @@ internal static class HostRuntime
             string driver = Path.Combine(Path.GetDirectoryName(core)!, "wintun.dll");
             if (File.Exists(driver))
                 File.Copy(driver, Path.Combine(runtime, "wintun.dll"));
+            if (kind == CoreKind.SingBox)
+                File.Copy(SingBoxInstallation.Executable, Path.Combine(runtime, SingBoxInstallation.ExecutableName));
         }, token);
         token.ThrowIfCancellationRequested();
 

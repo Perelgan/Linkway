@@ -15,6 +15,7 @@ internal sealed record ClientSettings(bool Tun = false, bool DirectLan = false, 
     public NetworkOptions? Network { get; init; }
 
     public string? ProtectedNetwork { get; init; }
+    public CoreKind Core { get; init; }
 
     public static ClientSettings Load()
     {

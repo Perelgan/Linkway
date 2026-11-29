@@ -156,7 +156,10 @@ try
 
     Profile first = Source("Same name", primary.Port);
     Profile second = Source("Same name", secondary.Port);
-    await HostedSessionChecks.RunAsync(scratch, first, second, token);
+    await HostedSessionChecks.RunAsync(scratch, first, second, token,
+        args.Length == 2 && args[0] == "--sing-box" ? args[1] : null);
+    if (args.Length == 2 && args[0] == "--sing-box")
+        return;
 
     var serverDisplay = new ServerChoice(first, first.Nodes[0]);
     var yamlEndpoint = ServerEndpoint.Read(first.Content).GetValueOrDefault("Same name");

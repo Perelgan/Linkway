@@ -62,7 +62,8 @@ public partial class MainWindow
         var tasks = new List<Task<string>>();
         if (core is not null)
         {
-            tasks.Add(MeasureAsync("Локальный порт Mihomo", async ct =>
+            string coreName = core.Core == CoreKind.SingBox ? "sing-box" : "Mihomo";
+            tasks.Add(MeasureAsync($"Локальный порт {coreName}", async ct =>
             {
                 using var socket = new TcpClient(AddressFamily.InterNetwork);
                 await socket.ConnectAsync(IPAddress.Loopback, core.Port, ct);
@@ -70,9 +71,12 @@ public partial class MainWindow
             }, token));
             tasks.Add(MeasureAsync("Основной VPN-выход", async ct =>
                 await core.CheckMainRouteAsync(ct) is int delay ? $"ответил, задержка {delay} мс" : "нет ответа", token));
-            tasks.Add(MeasureAsync("API и правила Mihomo", core.DescribeDiagnosticConfigurationAsync, token));
-            tasks.Add(MeasureAsync("DNS Mihomo A", async ct => Count(await core.TestDnsAsync(false, ct)), token));
-            tasks.Add(MeasureAsync("DNS Mihomo AAAA", async ct => Count(await core.TestDnsAsync(true, ct)), token));
+            tasks.Add(MeasureAsync($"API и правила {coreName}", core.DescribeDiagnosticConfigurationAsync, token));
+            if (core.Core == CoreKind.Mihomo)
+            {
+                tasks.Add(MeasureAsync("DNS Mihomo A", async ct => Count(await core.TestDnsAsync(false, ct)), token));
+                tasks.Add(MeasureAsync("DNS Mihomo AAAA", async ct => Count(await core.TestDnsAsync(true, ct)), token));
+            }
         }
         if (core is null || tun)
         {
@@ -85,16 +89,18 @@ public partial class MainWindow
                 windows, PrimaryProbe, token));
         }
 
-        if (proxy is not null)
+        if (proxy is not null && core is not null)
         {
+            string coreName = core.Core == CoreKind.SingBox ? "sing-box" : "Mihomo";
             var requests = new[]
             {
-                MeasureHttpAsync("HTTPS через Mihomo · основной сайт", proxy, PrimaryProbe, token),
-                MeasureHttpAsync("HTTPS через Mihomo · резервный сайт", proxy, SecondaryProbe, token),
-                MeasureHttpAsync("HTTPS через Mihomo · IPv6-сервис", proxy, Ipv6Probe, token)
+                MeasureHttpAsync($"HTTPS через {coreName} · основной сайт", proxy, PrimaryProbe, token),
+                MeasureHttpAsync($"HTTPS через {coreName} · резервный сайт", proxy, SecondaryProbe, token),
+                MeasureHttpAsync($"HTTPS через {coreName} · IPv6-сервис", proxy, Ipv6Probe, token)
             };
             tasks.AddRange(requests);
-            tasks.Add(ObserveProbeRoutesAsync(core!, proxyPorts, Task.WhenAll(requests), token));
+            if (core.Core == CoreKind.Mihomo)
+                tasks.Add(ObserveProbeRoutesAsync(core, proxyPorts, Task.WhenAll(requests), token));
         }
         else
             tasks.Add(MeasureHttpAsync("HTTPS через Windows · IPv6-сервис", windows, Ipv6Probe, token));

@@ -7,7 +7,7 @@ using VPNDesktop;
 
 internal static class HostedSessionChecks
 {
-    public static async Task RunAsync(string scratch, Profile first, Profile second, CancellationToken token)
+    public static async Task RunAsync(string scratch, Profile first, Profile second, CancellationToken token, string? singBox = null)
     {
         string pipeName = "Linkway.Host.Test." + Guid.NewGuid().ToString("N");
         string runtime = Path.Combine(scratch, "background-runtime");
@@ -21,6 +21,9 @@ internal static class HostedSessionChecks
         var config = new HostedConfiguration(source, first.Nodes[0].Name, [source, other], null, null, false, false, false);
         try
         {
+            if (singBox is not null)
+                await VerifySingBoxAsync(singBox);
+
             using (var refused = await OpenAsync(new("start", config)))
             {
                 try
@@ -84,10 +87,17 @@ internal static class HostedSessionChecks
                 throw new InvalidOperationException("The host did not expose traffic statistics correctly.");
             Console.WriteLine("PASS Background VPN survives UI detach, reattaches and changes routes on the original port");
         }
+        catch (Exception error) when (singBox is not null)
+        {
+            Console.Error.WriteLine(error);
+            throw;
+        }
         finally
         {
             _ = await SendAsync<HostedStatus>(new("stop"));
             await host.WaitAsync(token);
+            if (singBox is not null)
+                File.Delete(Path.Combine(runtime, SingBoxInstallation.ExecutableName));
         }
         if (systemProxy != 0 || Directory.EnumerateDirectories(runtime, "session-*").Any())
             throw new InvalidOperationException("Explicit disconnect did not clean up the background VPN.");
@@ -95,6 +105,38 @@ internal static class HostedSessionChecks
         File.Delete(Path.Combine(runtime, "session-host.lock"));
         Directory.Delete(runtime);
         Console.WriteLine("PASS Disconnect releases the background session and its simulated system proxy");
+
+        async Task VerifySingBoxAsync(string executable)
+        {
+            File.Copy(executable, Path.Combine(runtime, SingBoxInstallation.ExecutableName));
+            var experimental = config with
+            {
+                Core = CoreKind.SingBox,
+                Routing = RoutingProfile.Create("sing-box fixture") with
+                {
+                    Rules = [new(RouteMatch.Address, "127.0.0.1", RouteProtocol.Any, new(RouteKind.Direct))]
+                }
+            };
+            HostedAttachment result;
+            using (var pipe = await OpenAsync(new("start-sing-box", experimental)))
+                result = await CommitAsync<HostedAttachment>(pipe, confirm: true);
+            if (result.Connection is not { Core: CoreKind.SingBox, Tun: false } alternate || systemProxy != alternate.Port)
+                throw new InvalidOperationException("The connection was not activated with sing-box in proxy mode.");
+            using var handler = new HttpClientHandler { Proxy = new WebProxy("127.0.0.1", alternate.Port) };
+            using var browser = new HttpClient(handler);
+            int directPort = ServerEndpoint.Read(second.Content)[second.Nodes[0].Name].Port;
+            if (await browser.GetStringAsync("http://background.test/", token) != "primary" ||
+                await browser.GetStringAsync($"http://127.0.0.1:{directPort}/", token) != "secondary" ||
+                (await SendAsync<HostedAttachment>(new("attach"))).Connection?.Core != CoreKind.SingBox)
+                throw new InvalidOperationException("The sing-box session lost forwarding or its identity during reattachment.");
+            var traffic = await SendAsync<(long Download, long Upload, ActiveConnection[] Connections)>(new("traffic"));
+            if (traffic.Download <= 0)
+                throw new InvalidOperationException("No traffic was recorded by sing-box.");
+            _ = await SendAsync<HostedStatus>(new("stop", Flag: true));
+            if (systemProxy != 0 || Directory.EnumerateFiles(runtime, "sing-box-*.json").Any())
+                throw new InvalidOperationException("Stopping sing-box left proxy settings or session configuration behind.");
+            Console.WriteLine("PASS sing-box proxies traffic, reports counters, survives reattachment and restores proxy state");
+        }
 
         async Task<T> SendAsync<T>(HostRequest request)
         {

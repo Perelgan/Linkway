@@ -8,6 +8,32 @@ namespace VPNDesktop;
 
 public partial class MainWindow
 {
+    private CoreKind SelectedCore => clientSettings.Core == CoreKind.SingBox ? CoreKind.SingBox : CoreKind.Mihomo;
+
+    private async void ConnectionCoreChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (!settingsInitialized || busy || closing || session is not null)
+            return;
+        var selected = ConnectionCore.SelectedIndex == 1 ? CoreKind.SingBox : CoreKind.Mihomo;
+        if (selected == SelectedCore)
+            return;
+        await RunAsync(() =>
+        {
+            try
+            {
+                if (selected == CoreKind.SingBox && TunMode.IsChecked == true)
+                    throw new IOException("Сначала выберите режим PROXY для sing-box.");
+                var updated = clientSettings with { Core = selected };
+                updated.Save();
+                clientSettings = updated;
+                ResetConnectionHealth();
+                Message.Text = "";
+            }
+            finally { ConnectionCore.SelectedIndex = SelectedCore == CoreKind.SingBox ? 1 : 0; }
+            return Task.CompletedTask;
+        });
+    }
+
     private sealed record CoreChoice(MihomoRelease? Release, string Label)
     {
         public Version Version => Release?.Version ?? MihomoVersions.BundledVersion;
@@ -25,14 +51,14 @@ public partial class MainWindow
         var active = MihomoVersions.Active;
         CoreBuilds.ItemsSource = choices;
         CoreBuilds.SelectedItem = active.Bundled ? choices[0] : choices.Skip(1).FirstOrDefault(choice => choice.Version == active.Version);
-        CoreVersionLabel.Text = session is { } core ? $"Работает v{core.CoreVersion}" : $"Выбрано v{active.Version.ToString(3)}";
+        CoreVersionLabel.Text = session is { Core: CoreKind.Mihomo } core ? $"Работает v{core.CoreVersion}" : $"Выбрано v{active.Version.ToString(3)}";
     }
 
     private void UpdateCoreControls(bool idle, bool connected)
     {
         CoreBuilds.IsEnabled = FindCoreBuildsButton.IsEnabled = idle;
         var active = MihomoVersions.Active;
-        CoreVersionLabel.Text = session is { } core ? $"Работает v{core.CoreVersion}" : $"Выбрано v{active.Version.ToString(3)}";
+        CoreVersionLabel.Text = session is { Core: CoreKind.Mihomo } core ? $"Работает v{core.CoreVersion}" : $"Выбрано v{active.Version.ToString(3)}";
         InstallCoreBuildButton.IsEnabled = idle && !connected && !killSwitch && !backgroundUnavailable && serverCheckCancellation is null &&
             CoreBuilds.SelectedItem is CoreChoice choice &&
             (choice.Version != active.Version || choice.Release is null && !active.Bundled);

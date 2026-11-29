@@ -11,7 +11,8 @@ public partial class MainWindow
     private DateTimeOffset nextAutomaticStatus;
     private int automaticStatusRevision;
 
-    private bool AutomaticServerEnabled => clientSettings.Network?.Strategy == ServerStrategy.Fastest;
+    private bool AutomaticServerEnabled => (session?.Core ?? SelectedCore) == CoreKind.Mihomo &&
+        clientSettings.Network?.Strategy == ServerStrategy.Fastest;
 
     private async void AutomaticServerChanged(object sender, RoutedEventArgs e)
     {
@@ -34,7 +35,8 @@ public partial class MainWindow
     private void UpdateAutomaticServerControls(bool idle)
     {
         AutomaticServerToggle.IsChecked = AutomaticServerEnabled;
-        AutomaticServerToggle.IsEnabled = idle && !backgroundUnavailable && (session is not null || SelectedServer is not null);
+        AutomaticServerToggle.IsEnabled = idle && !backgroundUnavailable && (session?.Core ?? SelectedCore) == CoreKind.Mihomo &&
+            (session is not null || SelectedServer is not null);
         UpdateAutomaticServerStatus();
     }
 

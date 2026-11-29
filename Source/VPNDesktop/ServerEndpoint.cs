@@ -82,7 +82,7 @@ internal sealed record ServerEndpoint(string Host, int Port, bool Tcp)
         return Create(host, link.Port.ToString(), scheme, network) is { } endpoint ? (name, endpoint) : null;
     }
 
-    private static string? DecodeBase64(string value)
+    internal static string? DecodeBase64(string value)
     {
         string normalized = string.Concat(value.Where(c => !char.IsWhiteSpace(c))).Replace('-', '+').Replace('_', '/');
         normalized = normalized.PadRight((normalized.Length + 3) / 4 * 4, '=');

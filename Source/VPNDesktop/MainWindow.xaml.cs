@@ -203,14 +203,14 @@ public partial class MainWindow : Window
         bool useTun = TunMode.IsChecked == true;
         bool idle = !busy && !closing;
         bool editable = idle && !connected;
-        ProbeRouteButton.IsEnabled = ProbeRouteInput.IsEnabled = idle;
+        ProbeRouteButton.IsEnabled = ProbeRouteInput.IsEnabled = idle && session?.Core != CoreKind.SingBox;
         UpdateSettingsControls(idle, connected);
         UpdateCabinetControls(idle, connected);
         UpdateRoutingControls(idle);
         bool editableProfiles = editable && profilesReadable;
         var profile = Current;
         ProfilesList.IsEnabled = editableProfiles && profiles.Count > 0;
-        NodesList.IsEnabled = idle && profilesReadable && hasServers;
+        NodesList.IsEnabled = idle && profilesReadable && hasServers && session?.Core != CoreKind.SingBox;
         RefreshButton.IsEnabled = editableProfiles && profile?.Subscription is not null;
         bool hasSubscriptions = cabinetSession is not null || profiles.Any(source => source.Subscription is not null);
         RefreshSubscriptionsButton.IsEnabled = idle && profilesReadable && hasSubscriptions;
@@ -219,8 +219,9 @@ public partial class MainWindow : Window
             : "Добавьте ссылку на подписку во вкладке «Источники».";
         RemoveButton.IsEnabled = editableProfiles && profile is { CabinetPlanId: null };
         ImportButton.IsEnabled = SourceBox.IsEnabled = NameBox.IsEnabled = editableProfiles;
-        ProxyMode.IsEnabled = TunMode.IsEnabled = editable && !killSwitch && !backgroundUnavailable;
-        BypassLan.IsEnabled = idle && !backgroundUnavailable;
+        ProxyMode.IsEnabled = editable && !killSwitch && !backgroundUnavailable;
+        TunMode.IsEnabled = ProxyMode.IsEnabled && SelectedCore == CoreKind.Mihomo;
+        BypassLan.IsEnabled = idle && !backgroundUnavailable && session?.Core != CoreKind.SingBox;
         ConnectButton.Visibility = connected || hasServers ? Visibility.Visible : Visibility.Collapsed;
         ServerSelection.Visibility = hasServers ? Visibility.Visible : Visibility.Collapsed;
         ConnectButton.IsEnabled = idle && !backgroundUnavailable && (connected || SelectedServer is not null);
@@ -468,14 +469,22 @@ public partial class MainWindow : Window
                 throw new IOException("В папке Libraries отсутствует wintun.dll.");
         }
 
+        var configuration = SessionConfiguration(server, routing.Active);
+        if (configuration.Core == CoreKind.SingBox)
+        {
+            _ = SingBoxConfig.Build(configuration, 1, 2, "");
+            Message.Text = "Проверяем ядро sing-box…";
+            await Task.Run(() => SingBoxInstallation.InstallAsync(lifetime.Token), lifetime.Token);
+        }
         Message.Text = "Запускаем подключение…";
         try
         {
-            var result = await VpnSessionClient.StartAsync(SessionConfiguration(server, routing.Active),
+            var result = await VpnSessionClient.StartAsync(configuration,
                 () => RememberSelectedServer(server), lifetime.Token);
             AcceptBackgroundSession(result);
             RecordEvent("Подключение установлено");
-            Message.Text = useTun ? "Адаптер TUN запущен." : $"Системный прокси работает на 127.0.0.1:{result.Connection!.Port}.";
+            Message.Text = useTun ? "Адаптер TUN запущен."
+                : $"Системный прокси ({(configuration.Core == CoreKind.SingBox ? "sing-box" : "Mihomo")}) работает на 127.0.0.1:{result.Connection!.Port}.";
         }
         catch
         {

@@ -1257,10 +1257,18 @@
                             </StackPanel>
                         </Border>
                         <TextBlock x:Name="SettingsLocked" Visibility="Collapsed" Foreground="{DynamicResource Muted}"
-                                   Text="Для смены режима PROXY/TUN сначала отключите VPN." TextWrapping="Wrap" Margin="0,0,0,13"/>
+                                   Text="Для смены режима или ядра сначала отключите VPN." TextWrapping="Wrap" Margin="0,0,0,13"/>
                         <Border Style="{StaticResource Card}" Margin="0,0,0,15">
                             <StackPanel>
                                 <TextBlock Style="{StaticResource SectionTitle}" Text="Режим подключения"/>
+                                <TextBlock Style="{StaticResource Label}" Text="Ядро подключения"/>
+                                <ComboBox x:Name="ConnectionCore" Style="{StaticResource RoutingSelect}" SelectionChanged="ConnectionCoreChanged"
+                                          AutomationProperties.Name="Ядро подключения" Margin="0,0,0,8">
+                                    <ComboBoxItem Content="Mihomo" IsSelected="True"/>
+                                    <ComboBoxItem Content="sing-box"/>
+                                </ComboBox>
+                                <TextBlock x:Name="ConnectionCoreNote" Visibility="Collapsed" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource Muted}" Margin="0,0,0,10"/>
                                 <Grid>
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="*"/>

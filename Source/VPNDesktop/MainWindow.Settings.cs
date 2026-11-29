@@ -44,6 +44,7 @@ public partial class MainWindow
             Message.Text = "Не удалось прочитать сохранённые настройки.";
         }
         (clientSettings.Tun ? TunMode : ProxyMode).IsChecked = true;
+        ConnectionCore.SelectedIndex = SelectedCore == CoreKind.SingBox ? 1 : 0;
         BypassLan.IsChecked = clientSettings.DirectLan;
         KillSwitchToggle.IsChecked = clientSettings.KillSwitch;
         (clientSettings.ExperimentalUpdates ? ExperimentalUpdates : StableUpdates).IsChecked = true;
@@ -85,7 +86,13 @@ public partial class MainWindow
 
     private void UpdateSettingsControls(bool idle, bool connected)
     {
-        NetworkSettings.IsEnabled = idle && !backgroundUnavailable;
+        NetworkSettings.IsEnabled = idle && !backgroundUnavailable && SelectedCore == CoreKind.Mihomo && session?.Core != CoreKind.SingBox;
+        ConnectionCore.IsEnabled = idle && !connected && !killSwitch && !backgroundUnavailable;
+        bool singBox = (session?.Core ?? SelectedCore) == CoreKind.SingBox;
+        ConnectionCore.SelectedIndex = singBox ? 1 : 0;
+        ConnectionCoreNote.Visibility = singBox ? Visibility.Visible : Visibility.Collapsed;
+        ConnectionCoreNote.Text = "Экспериментальный режим PROXY с ручным выбором сервера. " +
+            "Ядро скачивается при первом подключении. Правила подписки Clash и расширенные настройки DNS доступны с Mihomo.";
         KillSwitchToggle.IsEnabled = idle && !connected && !killSwitch && !backgroundUnavailable && TunMode.IsChecked == true;
         KillSwitchRelease.IsEnabled = idle && !connected && killSwitch;
         KillSwitchRelease.Visibility = !connected && killSwitch ? Visibility.Visible : Visibility.Collapsed;

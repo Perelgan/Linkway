@@ -43,18 +43,21 @@ public partial class MainWindow
 
     private void UpdateRoutingControls(bool idle)
     {
-        RoutingModeNote.Text = TunMode.IsChecked == true
+        RoutingModeNote.Text = (session?.Core ?? SelectedCore) == CoreKind.SingBox
+            ? "sing-box использует правила этого профиля. Правила подписки Clash доступны с Mihomo."
+            : TunMode.IsChecked == true
             ? "TUN перехватывает TCP, UDP и обычный DNS. Для правил приложений Mihomo определяет процесс по соединению."
             : "PROXY обрабатывает запросы приложений, использующих прокси. Для UDP и приложений без поддержки прокси используйте TUN.";
         RoutingEditor.IsEnabled = idle && routingReadable;
-        RoutingApply.IsEnabled = idle && routingReadable && !backgroundUnavailable &&
+        RoutingApply.IsEnabled = idle && routingReadable && !backgroundUnavailable && session?.Core != CoreKind.SingBox &&
             RoutingDraft is not null && (activeServer ?? SelectedServer) is not null;
         RoutingApply.ToolTip = backgroundUnavailable ? "Откройте Linkway с теми же правами, что и фоновый VPN."
+            : session?.Core == CoreKind.SingBox ? "Отключите sing-box перед применением профиля."
             : (activeServer ?? SelectedServer) is null ? "Выберите основной сервер в разделе «Подключение»." : null;
         RoutingDeleteProfile.IsEnabled = routing.Profiles.Length > 1 && RoutingDraft?.Id != routing.Active?.Id;
         var draft = RoutingDraft;
         bool canEdit = idle && routingReadable && draft is not null;
-        RoutingSubscriptionToggle.IsEnabled = canEdit;
+        RoutingSubscriptionToggle.IsEnabled = canEdit && (session?.Core ?? SelectedCore) == CoreKind.Mihomo;
         RoutingSubscriptionToggle.IsChecked = draft?.UseSubscriptionRules == true;
         RoutingAddRule.IsEnabled = RoutingEditDefault.IsEnabled = canEdit;
         UpdateSubscriptionGroupControls(canEdit);
@@ -209,7 +212,7 @@ public partial class MainWindow
 
     private async void ApplyRoutingProfile(object sender, RoutedEventArgs e) => await RunAsync(async () =>
     {
-        if (backgroundUnavailable || RoutingDraft is not { } draft)
+        if (backgroundUnavailable || session?.Core == CoreKind.SingBox || RoutingDraft is not { } draft)
             return;
         draft = RoutingProfiles.Validate(draft);
         var updated = routing with { Active = draft };
@@ -220,9 +223,12 @@ public partial class MainWindow
         }
         else if (SelectedServer is { } selected)
         {
-            await using (var preview = await Mihomo.StartAsync(selected.Source, selected.Node.Name, profiles.ToArray(), draft,
-                clientSettings.DirectLan, lifetime.Token, network: clientSettings.Network))
+            if (SelectedCore == CoreKind.SingBox)
+                _ = SingBoxConfig.Build(SessionConfiguration(selected, draft), 1, 2, "");
+            else
             {
+                await using var preview = await Mihomo.StartAsync(selected.Source, selected.Node.Name, profiles.ToArray(), draft,
+                    clientSettings.DirectLan, lifetime.Token, network: clientSettings.Network);
                 lifetime.Token.ThrowIfCancellationRequested();
             }
             RoutingProfiles.Save(updated);

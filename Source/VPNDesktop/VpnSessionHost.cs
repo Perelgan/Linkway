@@ -8,7 +8,7 @@ internal sealed class VpnSessionHost(string pipeName, string runtimeDirectory, A
 {
     private readonly SemaphoreSlim change = new(1);
     private readonly CancellationTokenSource lifetime = new();
-    private Mihomo? core;
+    private IAsyncDisposable? core;
     private WindowsKillSwitch? guard;
     private HostedConnection? connection;
     private DateTimeOffset idleSince = DateTimeOffset.UtcNow;
@@ -66,7 +66,7 @@ internal sealed class VpnSessionHost(string pipeName, string runtimeDirectory, A
                     continue;
                 try
                 {
-                    if (core?.Exited == true || (core is null && proxyApplied))
+                    if (!CoreRunning && (core is not null || proxyApplied))
                         await StopAsync(preserveGuard: true);
                     if (core is null && guard is null && DateTimeOffset.UtcNow - idleSince > TimeSpan.FromSeconds(12))
                         lifetime.Cancel();
@@ -91,7 +91,7 @@ internal sealed class VpnSessionHost(string pipeName, string runtimeDirectory, A
             try
             {
                 var request = await HostProtocol.ReadAsync<HostRequest>(pipe, token);
-                object? result = request.Command is "start" or "apply" or "stop"
+                object? result = request.Command is "start" or "start-sing-box" or "apply" or "stop"
                     ? await ChangeAsync(request, pipe, token)
                     : await InspectAsync(request, token);
                 await HostProtocol.WriteAsync(pipe, HostProtocol.Success(result), token);
@@ -130,14 +130,38 @@ internal sealed class VpnSessionHost(string pipeName, string runtimeDirectory, A
             var config = request.Configuration ?? throw new IOException("Отсутствует конфигурация сеанса.");
             var source = config.Source.Restore();
             var sources = config.Sources.Select(item => item.Restore()).ToArray();
-            if (request.Command == "start")
+            if (request.Command is "start" or "start-sing-box")
             {
-                if (core is { Exited: false })
+                if (CoreRunning)
                     throw new IOException("Фоновый VPN уже подключён.");
                 if (core is not null || proxyApplied)
                     await StopAsync(preserveGuard: true);
                 if (guard is not null && !config.Tun)
                     throw new IOException("Снимите блокировку Kill Switch перед подключением через прокси.");
+
+                if (request.Command == "start-sing-box")
+                {
+                    if (config.Core != CoreKind.SingBox || guard is not null)
+                        throw new IOException("Невозможно запустить sing-box в текущем режиме.");
+                    var alternate = await SingBoxSession.StartAsync(config, runtimeDirectory, token);
+                    core = alternate;
+                    try
+                    {
+                        proxyApplied = true;
+                        enableProxy(alternate.Port);
+                        await ConfirmAsync(pipe, token);
+                        connection = new(config.Source, config.Node, false, alternate.Port, DateTimeOffset.Now,
+                            SingBoxInstallation.Version, Core: CoreKind.SingBox);
+                        return new HostedAttachment(Status(), connection);
+                    }
+                    catch
+                    {
+                        await StopAsync(preserveGuard: true);
+                        throw;
+                    }
+                }
+                if (config.Core != CoreKind.Mihomo)
+                    throw new IOException("Неизвестное ядро Linkway.");
 
                 var candidate = await Mihomo.StartHostedAsync(source, config.Node, sources, config.Routing,
                     config.BypassLan, config.Network, runtimeDirectory, token);
@@ -170,6 +194,8 @@ internal sealed class VpnSessionHost(string pipeName, string runtimeDirectory, A
                 }
             }
 
+            if (core is SingBoxSession || config.Core != CoreKind.Mihomo)
+                throw new IOException("Для смены настроек sing-box сначала отключите VPN.");
             var current = RequireCore();
             await current.ApplyHostedRoutingAsync(source, config.Node, sources, config.Routing, config.BypassLan, async () =>
             {
@@ -193,8 +219,21 @@ internal sealed class VpnSessionHost(string pipeName, string runtimeDirectory, A
             throw new IOException("Не удалось сохранить настройки сеанса.");
     }
 
-    private async Task<object?> InspectAsync(HostRequest request, CancellationToken token) => request.Command switch
+    private async Task<object?> InspectAsync(HostRequest request, CancellationToken token)
     {
+        if (core is SingBoxSession singBox && request.Command is not ("status" or "attach"))
+            return request.Command switch
+            {
+                "traffic" => await singBox.GetTrafficAsync(token),
+                "connections" => (await singBox.GetTrafficAsync(token)).Connections.OrderByDescending(item => item.Started).ToArray(),
+                "health" => await singBox.CheckMainRouteAsync(token),
+                "configuration" => "sing-box, локальный прокси и правила Linkway.",
+                "routes" => Array.Empty<(string, string)>(),
+                _ => throw new IOException("Эта проверка пока доступна с Mihomo.")
+            };
+
+        return request.Command switch
+        {
         "status" => Status(),
         "attach" => new HostedAttachment(Status(), connection),
         "traffic" => await RequireCore().GetTrafficSnapshotAsync(token),
@@ -207,10 +246,12 @@ internal sealed class VpnSessionHost(string pipeName, string runtimeDirectory, A
         "routes" => await RequireCore().GetDiagnosticRoutesAsync(
             (request.Ports ?? []).Distinct().ToDictionary(port => port, _ => (byte)0), token),
         _ => throw new IOException("Неизвестная операция фонового сеанса Linkway.")
-    };
+        };
+    }
 
-    private HostedStatus Status() => new(core is { Exited: false }, guard is not null);
-    private Mihomo RequireCore() => core ?? throw new IOException("Фоновый VPN отключён.");
+    private bool CoreRunning => core is Mihomo { Exited: false } or SingBoxSession { Exited: false };
+    private HostedStatus Status() => new(CoreRunning, guard is not null);
+    private Mihomo RequireCore() => core as Mihomo ?? throw new IOException("Фоновый VPN отключён.");
 
     private async Task StopAsync(bool preserveGuard)
     {

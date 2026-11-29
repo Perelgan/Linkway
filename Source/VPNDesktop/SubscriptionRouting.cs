@@ -159,24 +159,31 @@ internal sealed partial class SubscriptionRouting
             return endpoints;
         try
         {
-            var yaml = new YamlStream();
-            using var reader = new StringReader(content);
-            yaml.Load(new LimitedParser(new Parser(reader)));
-            if (yaml.Documents.Count == 1 && yaml.Documents[0].RootNode is YamlMappingNode root)
-                foreach (var proxy in Sequence(root, "proxies").OfType<YamlMappingNode>())
-                {
-                    string name = (Child(proxy, "name") as YamlScalarNode)?.Value ?? "";
-                    var endpoint = ServerEndpoint.Create(ReadString(proxy, "server"), ReadString(proxy, "port"),
-                        ReadString(proxy, "type"), ReadString(proxy, "network"), ReadString(proxy, "transport"));
-                    if (endpoint is not null)
-                        endpoints.TryAdd(name, endpoint);
-                }
+            foreach (var proxy in ReadProxyMappings(content))
+            {
+                string name = (Child(proxy, "name") as YamlScalarNode)?.Value ?? "";
+                var endpoint = ServerEndpoint.Create(ReadString(proxy, "server"), ReadString(proxy, "port"),
+                    ReadString(proxy, "type"), ReadString(proxy, "network"), ReadString(proxy, "transport"));
+                if (endpoint is not null)
+                    endpoints.TryAdd(name, endpoint);
+            }
         }
         catch (Exception error) when (error is YamlException or ArgumentException or InvalidOperationException or IOException)
         {
             endpoints.Clear();
         }
         return endpoints;
+    }
+
+    internal static IEnumerable<YamlMappingNode> ReadProxyMappings(string content)
+    {
+        if (!content.Contains("proxies", StringComparison.Ordinal))
+            return [];
+        var yaml = new YamlStream();
+        using var reader = new StringReader(content);
+        yaml.Load(new LimitedParser(new Parser(reader)));
+        return yaml.Documents.Count == 1 && yaml.Documents[0].RootNode is YamlMappingNode root
+            ? Sequence(root, "proxies").OfType<YamlMappingNode>() : [];
     }
 
     [GeneratedRegex("""(?m)(?:^|[,{])\s*['"]?rules['"]?\s*:""")]

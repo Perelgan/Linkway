@@ -8,6 +8,8 @@ using System.Text.Json;
 
 namespace VPNDesktop;
 
+internal enum CoreKind { Mihomo, SingBox }
+
 internal sealed record HostedSource(Profile Profile, long? CabinetPlan)
 {
     public static HostedSource From(Profile profile) => new(profile, profile.CabinetPlanId);
@@ -15,10 +17,10 @@ internal sealed record HostedSource(Profile Profile, long? CabinetPlan)
 }
 
 internal sealed record HostedConfiguration(HostedSource Source, string Node, HostedSource[] Sources,
-    RoutingProfile? Routing, NetworkOptions? Network, bool BypassLan, bool Tun, bool Guard);
+    RoutingProfile? Routing, NetworkOptions? Network, bool BypassLan, bool Tun, bool Guard, CoreKind Core = CoreKind.Mihomo);
 
 internal sealed record HostedConnection(HostedSource Source, string Node, bool Tun, int Port, DateTimeOffset Started,
-    string CoreVersion, bool AutomaticStatusSupported = false);
+    string CoreVersion, bool AutomaticStatusSupported = false, CoreKind Core = CoreKind.Mihomo);
 internal sealed record AutomaticRouteStatus(string? Server, int? Delay, int Available, int Total, string[] Failed);
 internal sealed record HostedStatus(bool Connected, bool Guard);
 internal sealed record HostedAttachment(HostedStatus Status, HostedConnection? Connection);
