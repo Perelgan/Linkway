@@ -66,6 +66,8 @@ internal static class UiSmoke
                 var diagnostics = (RadioButton)window.FindName("DiagnosticsNav");
                 if (((StackPanel)diagnostics.Content).Children.OfType<Path>().Single().Stroke is null)
                     throw new InvalidOperationException("The diagnostic navigation icon has no stroke.");
+                VerifySettingsLayout(window);
+                VerifySettingsMotion(window);
                 VerifyDnsEditors(window);
                 if (screenshotDirectory is not null)
                     CapturePages(window, screenshotDirectory);
@@ -80,9 +82,126 @@ internal static class UiSmoke
         return completion.Task;
     }
 
+    private static void VerifySettingsLayout(MainWindow window)
+    {
+        ((RadioButton)window.FindName("SettingsNav")).IsChecked = true;
+        var layout = (FrameworkElement)window.Content;
+        var columns = (SettingsColumns)window.FindName("SettingsSections");
+        var sections = columns.Children.OfType<Expander>().ToArray();
+        if (sections.Length != 6)
+            throw new InvalidOperationException("All six settings sections must remain available.");
+        foreach (bool light in new[] { false, true })
+        {
+            window.ApplyTheme(light);
+            foreach (var section in sections)
+                section.IsExpanded = true;
+            Render(layout);
+            var first = sections[0].TranslatePoint(new Point(), columns);
+            var second = sections[1].TranslatePoint(new Point(), columns);
+            if (second.X <= first.X + sections[0].ActualWidth || Math.Abs(second.Y - first.Y) > 1)
+                throw new InvalidOperationException("Settings must occupy two columns at the normal width.");
+
+            double rightTop = sections[3].TranslatePoint(new Point(), columns).Y;
+            double leftTop = sections[2].TranslatePoint(new Point(), columns).Y;
+            var header = (System.Windows.Controls.Primitives.ToggleButton)sections[0].Template.FindName("SectionButton", sections[0]);
+            var peer = new System.Windows.Automation.Peers.ToggleButtonAutomationPeer(header);
+            ((System.Windows.Automation.Provider.IToggleProvider)peer.GetPattern(System.Windows.Automation.Peers.PatternInterface.Toggle)).Toggle();
+            Render(layout);
+            var reveal = (SettingsReveal)sections[0].Template.FindName("SectionReveal", sections[0]);
+            if (sections[0].IsExpanded || reveal.ActualHeight != 0 || reveal.IsEnabled ||
+                sections[2].TranslatePoint(new Point(), columns).Y >= leftTop ||
+                Math.Abs(sections[3].TranslatePoint(new Point(), columns).Y - rightTop) > 1)
+                throw new InvalidOperationException("A section must collapse without leaving a gap or shifting the other column.");
+
+            var all = (Button)window.FindName("ToggleSettingsSectionsButton");
+            var allPeer = new System.Windows.Automation.Peers.ButtonAutomationPeer(all);
+            var invoke = (System.Windows.Automation.Provider.IInvokeProvider)allPeer.GetPattern(System.Windows.Automation.Peers.PatternInterface.Invoke);
+            invoke.Invoke();
+            PumpUi(20);
+            if (sections.Any(section => section.IsExpanded) || !Equals(all.Content, "Развернуть все"))
+                throw new InvalidOperationException("Collapse all did not update every settings section.");
+            invoke.Invoke();
+            PumpUi(20);
+            if (sections.Any(section => !section.IsExpanded) || !Equals(all.Content, "Свернуть все"))
+                throw new InvalidOperationException("Expand all did not update every settings section.");
+
+            layout.Measure(new Size(790, 765));
+            layout.Arrange(new Rect(0, 0, 790, 765));
+            layout.UpdateLayout();
+            if (Math.Abs(sections[1].TranslatePoint(new Point(), columns).X) > 1 ||
+                sections[1].TranslatePoint(new Point(), columns).Y <= sections[0].ActualHeight)
+                throw new InvalidOperationException("Narrow settings windows must stack without horizontal clipping.");
+        }
+        foreach (var section in sections)
+            section.IsExpanded = section.Name is "ConnectionSection" or "AppearanceSection";
+        Render(layout);
+    }
+
+    private static void VerifySettingsMotion(MainWindow window)
+    {
+        // An isolated visual host runs real animation clocks without loading a user profile or VPN session.
+        var mode = new ModeSwitchPanel { Width = 300, Height = 48 };
+        var proxy = new RadioButton { Content = "PROXY", IsChecked = true, Style = (Style)window.FindResource("ModeSegment") };
+        var tun = new RadioButton { Content = "TUN", Style = proxy.Style };
+        Grid.SetColumn(tun, 1);
+        mode.Children.Add(proxy);
+        mode.Children.Add(tun);
+        var reveal = new SettingsReveal { Child = new Border { Height = 100 } };
+        var toggle = new CheckBox { Content = "Test", Style = (Style)window.FindResource("SettingToggle") };
+        var body = new StackPanel();
+        body.Children.Add(mode);
+        body.Children.Add(reveal);
+        body.Children.Add(toggle);
+        var host = new Window
+        {
+            Content = body, Width = 400, Height = 300, Left = -32000, Top = -32000,
+            ShowActivated = false, ShowInTaskbar = false, WindowStyle = WindowStyle.None
+        };
+        host.Resources.MergedDictionaries.Add(window.Resources);
+        try
+        {
+            host.Show();
+            PumpUi(300);
+            var indicator = mode.Children.OfType<Border>().Single();
+            var slide = (TranslateTransform)indicator.RenderTransform;
+            var thumb = (TranslateTransform)toggle.Template.FindName("ThumbSlide", toggle);
+            tun.IsChecked = true;
+            reveal.IsOpen = true;
+            toggle.IsChecked = true;
+            PumpUi(90);
+            if (SystemParameters.ClientAreaAnimation &&
+                (slide.X <= 0 || slide.X >= 150 || reveal.ActualHeight <= 0 || reveal.ActualHeight >= 100 || thumb.X <= 0 || thumb.X >= 12))
+                throw new InvalidOperationException("Mode, section and toggle animations must pass through intermediate positions.");
+            // Reverse before completion to exercise repeated clicks and clock replacement.
+            proxy.IsChecked = true;
+            reveal.IsOpen = false;
+            toggle.IsChecked = false;
+            PumpUi(350);
+            if (tun.IsChecked == true || Math.Abs(slide.X) > 0.1 || reveal.ActualHeight > 0.1 || Math.Abs(thumb.X) > 0.1)
+                throw new InvalidOperationException("Interrupted animations did not finish in the newly selected state.");
+            tun.IsChecked = true;
+            reveal.IsOpen = true;
+            toggle.IsChecked = true;
+            PumpUi(350);
+            if (proxy.IsChecked == true || Math.Abs(slide.X - 150) > 0.1 || Math.Abs(reveal.ActualHeight - 100) > 0.1 || Math.Abs(thumb.X - 12) > 0.1)
+                throw new InvalidOperationException("Animated controls did not reach their final positions.");
+        }
+        finally { host.Close(); }
+    }
+
+    private static void PumpUi(int milliseconds)
+    {
+        var frame = new System.Windows.Threading.DispatcherFrame();
+        var timer = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromMilliseconds(milliseconds) };
+        timer.Tick += (_, _) => { timer.Stop(); frame.Continue = false; };
+        timer.Start();
+        System.Windows.Threading.Dispatcher.PushFrame(frame);
+    }
+
     private static void VerifyDnsEditors(MainWindow window)
     {
         ((RadioButton)window.FindName("SettingsNav")).IsChecked = true;
+        ((Expander)window.FindName("NetworkSettings")).IsExpanded = true;
         var expander = (Expander)window.FindName("AdvancedNetworkSettings");
         var dns = (TextBox)window.FindName("ResolversBox");
         var domains = (TextBox)window.FindName("DomainResolversBox");
@@ -357,6 +476,9 @@ internal static class UiSmoke
         var pages = names.Select(name => (FrameworkElement)window.FindName(name + "Page")).ToArray();
         var layout = (FrameworkElement)window.Content;
         var scroll = (ScrollViewer)window.FindName("PageScroll");
+        ((RadioButton)window.FindName("ProxyMode")).IsChecked = true;
+        ((CheckBox)window.FindName("BypassLan")).IsChecked = true;
+        PumpUi(300);
         foreach (bool light in new[] { false, true })
         {
             window.ApplyTheme(light);
@@ -368,13 +490,22 @@ internal static class UiSmoke
                     ((RadioButton)window.FindName(names[index] + "Nav")).IsChecked = true;
                     foreach (var page in pages)
                         page.Visibility = page == pages[index] ? Visibility.Visible : Visibility.Collapsed;
+                    if (names[index] == "Settings")
+                        foreach (var section in ((SettingsColumns)window.FindName("SettingsSections")).Children.OfType<Expander>())
+                            section.IsExpanded = section.Name is "ConnectionSection" or "AppearanceSection";
+                    if (names[index] == "Settings")
+                        PumpUi(300);
                     scroll.ScrollToTop();
                     Save(layout, width, 765, $"{theme}-{width}-{names[index]}");
                     if (names[index] == "Settings")
                     {
                         var network = (FrameworkElement)window.FindName("NetworkSettings");
+                        ((Expander)network).IsExpanded = true;
+                        layout.UpdateLayout();
                         scroll.ScrollToVerticalOffset(scroll.VerticalOffset + network.TranslatePoint(new Point(), scroll).Y - 24);
                         Save(layout, width, 765, $"{theme}-{width}-DNS");
+                        ((Expander)window.FindName("UpdatesSection")).IsExpanded = true;
+                        layout.UpdateLayout();
                         scroll.ScrollToEnd();
                         Save(layout, width, 765, $"{theme}-{width}-Updates");
                     }

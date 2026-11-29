@@ -1,0 +1,133 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+
+namespace VPNDesktop;
+
+// Each column stacks independently, so closing a section leaves no empty grid row.
+public sealed class SettingsColumns : Panel
+{
+    private const double Gap = 16;
+    private int ColumnCount(double width) => width >= 700 ? 2 : 1;
+
+    protected override Size MeasureOverride(Size availableSize)
+    {
+        int columns = ColumnCount(availableSize.Width);
+        double width = Math.Max(0, (availableSize.Width - Gap * (columns - 1)) / columns);
+        double[] heights = new double[columns];
+        for (int index = 0; index < InternalChildren.Count; index++)
+        {
+            UIElement child = InternalChildren[index];
+            child.Measure(new Size(width, double.PositiveInfinity));
+            heights[index % columns] += child.DesiredSize.Height + Gap;
+        }
+        return new Size(availableSize.Width, Math.Max(0, heights.Max() - Gap));
+    }
+
+    protected override Size ArrangeOverride(Size finalSize)
+    {
+        int columns = ColumnCount(finalSize.Width);
+        double width = Math.Max(0, (finalSize.Width - Gap * (columns - 1)) / columns);
+        double[] heights = new double[columns];
+        for (int index = 0; index < InternalChildren.Count; index++)
+        {
+            int column = index % columns;
+            UIElement child = InternalChildren[index];
+            child.Arrange(new Rect(column * (width + Gap), heights[column], width, child.DesiredSize.Height));
+            heights[column] += child.DesiredSize.Height + Gap;
+        }
+        return finalSize;
+    }
+}
+
+// Reveal the content at its natural size instead of scaling text during expansion.
+public sealed class SettingsReveal : Decorator
+{
+    public static readonly DependencyProperty IsOpenProperty = DependencyProperty.Register(
+        nameof(IsOpen), typeof(bool), typeof(SettingsReveal), new PropertyMetadata(false, OpenChanged));
+    public static readonly DependencyProperty ProgressProperty = DependencyProperty.Register(
+        nameof(Progress), typeof(double), typeof(SettingsReveal),
+        new FrameworkPropertyMetadata(0d, FrameworkPropertyMetadataOptions.AffectsMeasure));
+
+    public bool IsOpen { get => (bool)GetValue(IsOpenProperty); set => SetValue(IsOpenProperty, value); }
+    public double Progress { get => (double)GetValue(ProgressProperty); set => SetValue(ProgressProperty, value); }
+
+    public SettingsReveal() => ClipToBounds = true;
+
+    private static void OpenChanged(DependencyObject sender, DependencyPropertyChangedEventArgs args)
+    {
+        var reveal = (SettingsReveal)sender;
+        double target = (bool)args.NewValue ? 1 : 0;
+        double current = reveal.Progress;
+        reveal.BeginAnimation(ProgressProperty, null);
+        reveal.Progress = target;
+        if (reveal.IsLoaded && reveal.IsVisible && SystemParameters.ClientAreaAnimation)
+            reveal.BeginAnimation(ProgressProperty, new DoubleAnimation(current, target, TimeSpan.FromMilliseconds(240))
+            {
+                EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut },
+                FillBehavior = FillBehavior.Stop
+            });
+    }
+
+    protected override Size MeasureOverride(Size constraint)
+    {
+        if (Child is null)
+            return new Size();
+        Child.Measure(new Size(constraint.Width, double.PositiveInfinity));
+        return new Size(Child.DesiredSize.Width, Child.DesiredSize.Height * Math.Clamp(Progress, 0, 1));
+    }
+
+    protected override Size ArrangeOverride(Size arrangeSize)
+    {
+        Child?.Arrange(new Rect(0, 0, arrangeSize.Width, Child.DesiredSize.Height));
+        return arrangeSize;
+    }
+}
+
+// Both the dashboard and settings use the same animated radio-button selector.
+public sealed class ModeSwitchPanel : Grid
+{
+    private readonly Border indicator;
+    private readonly TranslateTransform slide = new();
+
+    public ModeSwitchPanel()
+    {
+        ColumnDefinitions.Add(new ColumnDefinition());
+        ColumnDefinitions.Add(new ColumnDefinition());
+        indicator = new Border
+        {
+            CornerRadius = new CornerRadius(7), BorderThickness = new Thickness(1),
+            Margin = new Thickness(4), HorizontalAlignment = HorizontalAlignment.Left,
+            IsHitTestVisible = false, RenderTransform = slide
+        };
+        indicator.SetResourceReference(Border.BackgroundProperty, "Selected");
+        indicator.SetResourceReference(Border.BorderBrushProperty, "SelectionLine");
+        SetColumnSpan(indicator, 2);
+        Children.Add(indicator);
+        AddHandler(ToggleButton.CheckedEvent, new RoutedEventHandler(SelectionChanged));
+        Loaded += (_, _) => PositionIndicator(false);
+        SizeChanged += (_, _) => PositionIndicator(false);
+    }
+
+    private void SelectionChanged(object sender, RoutedEventArgs args) => PositionIndicator(IsLoaded && IsVisible);
+
+    private void PositionIndicator(bool animate)
+    {
+        var selected = Children.OfType<RadioButton>().FirstOrDefault(button => button.IsChecked == true);
+        indicator.Visibility = selected is null ? Visibility.Hidden : Visibility.Visible;
+        indicator.Width = Math.Max(0, ActualWidth / 2 - 8);
+        double target = selected is null ? 0 : GetColumn(selected) * ActualWidth / 2;
+        double current = slide.X;
+        slide.BeginAnimation(TranslateTransform.XProperty, null);
+        slide.X = target;
+        if (animate && SystemParameters.ClientAreaAnimation && Math.Abs(current - target) > 0.1)
+            slide.BeginAnimation(TranslateTransform.XProperty,
+                new DoubleAnimation(current, target, TimeSpan.FromMilliseconds(280))
+                {
+                    EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
+                    FillBehavior = FillBehavior.Stop
+                });
+    }
+}

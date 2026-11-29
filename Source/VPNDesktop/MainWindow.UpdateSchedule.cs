@@ -21,7 +21,13 @@ public partial class MainWindow
         updateTimer.Start();
         Loaded += async (_, _) => { if (clientSettings.CheckUpdatesAtStartup) await CheckScheduledUpdatesAsync(); };
         if (tray is not null)
-            tray.BalloonTipClicked += (_, _) => { ShowFromTray(); SettingsNav.IsChecked = true; };
+            tray.BalloonTipClicked += (_, _) =>
+            {
+                ShowFromTray();
+                SettingsNav.IsChecked = true;
+                UpdatesSection.IsExpanded = true;
+                Dispatcher.BeginInvoke(DispatcherPriority.Loaded, new Action(() => UpdatesSection.BringIntoView()));
+            };
     }
 
     private void SaveUpdateInterval(object sender, SelectionChangedEventArgs e) => SaveUpdateSchedule(sender, e);

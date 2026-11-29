@@ -33,6 +33,23 @@ public partial class MainWindow
 
     private GitHubRelease? SelectedUpdate => (UpdateBuilds.SelectedItem as UpdateBuildChoice)?.Release;
 
+    private void ToggleSettingsSections(object sender, RoutedEventArgs e)
+    {
+        var sections = SettingsSections.Children.OfType<Expander>().ToArray();
+        bool expand = !sections.Any(section => section.IsExpanded);
+        foreach (var section in sections)
+            section.IsExpanded = expand;
+    }
+
+    private void SettingsSectionChanged(object sender, RoutedEventArgs e)
+    {
+        if (SettingsSections is null || ToggleSettingsSectionsButton is null)
+            return;
+        ToggleSettingsSectionsButton.Content = SettingsSections.Children.OfType<Expander>().Any(section => section.IsExpanded)
+            ? "Свернуть все" : "Развернуть все";
+        e.Handled = true;
+    }
+
     private void InitializeClientSettings()
     {
         try

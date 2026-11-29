@@ -190,6 +190,10 @@ public partial class MainWindow : Window
 
     private void ModeChanged(object sender, RoutedEventArgs e)
     {
+        if (ConnectionModeDescription is not null)
+            ConnectionModeDescription.Text = TunMode.IsChecked == true
+                ? "Трафик Windows через виртуальный адаптер. Нужен запуск от имени администратора."
+                : "Для приложений, которые используют системный прокси Windows.";
         if (IsInitialized && !changingList)
         {
             SaveRoutingSettings();

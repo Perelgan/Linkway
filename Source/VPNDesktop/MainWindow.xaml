@@ -144,10 +144,13 @@
                                                     HorizontalAlignment="Center" Foreground="{DynamicResource Muted}" Margin="0,5,0,0" MaxWidth="370"/>
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Margin="0,20,18,20">
-                                    <WrapPanel Margin="0,0,0,13">
-                                        <RadioButton x:Name="DashboardProxy" Content="PROXY" GroupName="DashboardMode" Style="{StaticResource RouteTab}" Checked="DashboardModeChanged"/>
-                                        <RadioButton x:Name="DashboardTun" Content="TUN" GroupName="DashboardMode" Style="{StaticResource RouteTab}" Checked="DashboardModeChanged"/>
-                                    </WrapPanel>
+                                    <Border Background="{DynamicResource Field}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
+                                            CornerRadius="10" HorizontalAlignment="Left" Margin="0,0,0,13">
+                                        <local:ModeSwitchPanel x:Name="DashboardModeSwitch" Width="208" MinHeight="44">
+                                            <RadioButton x:Name="DashboardProxy" Content="PROXY" GroupName="DashboardMode" Style="{StaticResource ModeSegment}" Checked="DashboardModeChanged"/>
+                                            <RadioButton x:Name="DashboardTun" Content="TUN" Grid.Column="1" GroupName="DashboardMode" Style="{StaticResource ModeSegment}" Checked="DashboardModeChanged"/>
+                                        </local:ModeSwitchPanel>
+                                    </Border>
                                     <TextBlock x:Name="DashboardSubscription" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
                                     <CheckBox x:Name="AutomaticServerToggle" Style="{StaticResource SettingToggle}"
                                               Content="Автовыбор по задержке" Margin="0,8,0,0"
@@ -652,221 +655,221 @@
                     </StackPanel>
 
                     <StackPanel x:Name="SettingsPage" Visibility="Collapsed" AutomationProperties.Name="Страница настроек">
-                        <TextBlock Style="{StaticResource PageTitle}" Text="Настройки"/>
-                        <Border Style="{StaticResource Card}" Margin="0,0,0,16">
-                            <StackPanel>
-                                <TextBlock Style="{StaticResource SectionTitle}" Text="Оформление"/>
-                                <CheckBox x:Name="LightThemeToggle" Style="{StaticResource SettingToggle}" Content="Светлая тема"
-                                          Checked="ThemeChanged" Unchecked="ThemeChanged"/>
-                                <CheckBox x:Name="DeveloperModeToggle" Style="{StaticResource SettingToggle}" Content="Режим разработчика"
-                                          Click="DeveloperModeChanged" ToolTip="Показывает задержку маршрута и серверов." Margin="0,12,0,0"/>
-                            </StackPanel>
-                        </Border>
+                        <DockPanel Margin="0,0,0,20">
+                            <Button x:Name="ToggleSettingsSectionsButton" DockPanel.Dock="Right" Content="Свернуть все"
+                                    Style="{StaticResource RowAction}" Click="ToggleSettingsSections" VerticalAlignment="Center"/>
+                            <TextBlock Style="{StaticResource PageTitle}" Text="Настройки" Margin="0"/>
+                        </DockPanel>
                         <TextBlock x:Name="SettingsLocked" Visibility="Collapsed" Foreground="{DynamicResource Muted}"
                                    Text="Для смены режима или ядра сначала отключите VPN." TextWrapping="Wrap" Margin="0,0,0,13"/>
-                        <Border Style="{StaticResource Card}" Margin="0,0,0,16">
-                            <StackPanel>
-                                <TextBlock Style="{StaticResource SectionTitle}" Text="Режим подключения"/>
-                                <TextBlock Style="{StaticResource Label}" Text="Ядро подключения"/>
-                                <ComboBox x:Name="ConnectionCore" Style="{StaticResource RoutingSelect}" SelectionChanged="ConnectionCoreChanged"
-                                          AutomationProperties.Name="Ядро подключения" Margin="0,0,0,8">
-                                    <ComboBoxItem Content="Mihomo" IsSelected="True"/>
-                                    <ComboBoxItem Content="sing-box"/>
-                                    <ComboBoxItem Content="Xray"/>
-                                </ComboBox>
-                                <TextBlock x:Name="ConnectionCoreNote" Visibility="Collapsed" TextWrapping="Wrap"
-                                           Foreground="{DynamicResource Muted}" Margin="0,0,0,12"/>
-                                <Grid>
-                                    <Grid.ColumnDefinitions>
-                                        <ColumnDefinition Width="*"/>
-                                        <ColumnDefinition Width="12"/>
-                                        <ColumnDefinition Width="*"/>
-                                    </Grid.ColumnDefinitions>
-                                    <RadioButton x:Name="ProxyMode" GroupName="ConnectionMode" Style="{StaticResource ModeCard}"
-                                                 Checked="ModeChanged" AutomationProperties.Name="PROXY">
-                                        <StackPanel>
-                                            <TextBlock Text="PROXY" FontWeight="SemiBold" FontSize="15"/>
-                                            <TextBlock Text="Для приложений, которые используют системный прокси Windows."
-                                                       Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0"/>
-                                        </StackPanel>
-                                    </RadioButton>
-                                    <RadioButton x:Name="TunMode" Grid.Column="2" GroupName="ConnectionMode"
-                                                 Style="{StaticResource ModeCard}" Checked="ModeChanged" AutomationProperties.Name="TUN">
-                                        <StackPanel>
-                                            <TextBlock Text="TUN" FontWeight="SemiBold" FontSize="15"/>
-                                            <TextBlock Text="Трафик Windows через виртуальный адаптер. Нужен запуск от имени администратора."
-                                                       Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,4,0,0"/>
-                                        </StackPanel>
-                                    </RadioButton>
-                                </Grid>
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{StaticResource Card}" Margin="0,0,0,16">
-                            <StackPanel>
-                                <TextBlock Style="{StaticResource SectionTitle}" Text="Маршрутизация"/>
-                                <CheckBox x:Name="BypassLan" Content="Локальная сеть напрямую"
-                                          Style="{StaticResource SettingToggle}" Checked="BypassLanChanged" Unchecked="BypassLanChanged"/>
-                                <TextBlock Text="Трафик к локальным адресам проходит мимо VPN."
-                                           Foreground="{DynamicResource Muted}" Margin="44,6,0,0" TextWrapping="Wrap"/>
-                                <CheckBox x:Name="KillSwitchToggle" Content="Kill Switch"
-                                          Style="{StaticResource SettingToggle}" Checked="ModeChanged" Unchecked="ModeChanged" Margin="0,16,0,0"/>
-                                <TextBlock x:Name="KillSwitchNote" Foreground="{DynamicResource Muted}" Margin="44,6,0,0" TextWrapping="Wrap"/>
-                                <Button x:Name="KillSwitchRelease" Content="Снять блокировку сети" Click="ReleaseKillSwitch"
-                                        Style="{StaticResource RouteAction}" HorizontalAlignment="Left" Margin="44,10,0,0" Visibility="Collapsed"/>
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{StaticResource Card}" Margin="0,0,0,16">
-                            <StackPanel>
-                                <TextBlock Style="{StaticResource SectionTitle}" Text="Запуск и восстановление"/>
-                                <CheckBox x:Name="StartupToggle" Style="{StaticResource SettingToggle}" Content="Запускать с Windows" Margin="0,0,0,12"/>
-                                <CheckBox x:Name="StartupVpnToggle" Style="{StaticResource SettingToggle}" Content="Подключать VPN при входе в Windows" Margin="0,0,0,8"/>
-                                <TextBlock x:Name="StartupVpnStatus" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,0,0,12"
-                                           Text="Linkway запустится в трее. Для настройки Windows запросит права администратора."/>
-                                <CheckBox x:Name="AutoConnectToggle" Style="{StaticResource SettingToggle}" Content="Подключать VPN при запуске" Margin="0,0,0,12"/>
-                                <CheckBox x:Name="AutoRecoverToggle" Style="{StaticResource SettingToggle}" Content="Восстанавливать подключение после сна или сбоя" Margin="0,0,0,12"/>
-                                <CheckBox x:Name="TrayToggle" Style="{StaticResource SettingToggle}" Content="Убирать окно в трей при минимизации" Margin="0,0,0,12"/>
-                                <TextBlock Style="{StaticResource Label}" Text="При закрытии Linkway"/>
-                                <ComboBox x:Name="CloseActionBox" Style="{StaticResource RoutingSelect}" Margin="0,0,0,12"
-                                          AutomationProperties.Name="Действие при закрытии Linkway"/>
-                                <CheckBox x:Name="HistoryToggle" Style="{StaticResource SettingToggle}" Content="Хранить историю подключений" Margin="0,0,0,14"/>
-                                <Button Content="Сохранить" HorizontalAlignment="Left" Click="SaveDesktopSettings"/>
-                            </StackPanel>
-                        </Border>
-                        <Border x:Name="NetworkSettings" Style="{StaticResource Card}" Margin="0,0,0,16">
-                            <StackPanel>
-                                <TextBlock Style="{StaticResource SectionTitle}" Text="DNS и выбор сервера"/>
-                                <TextBlock x:Name="NetworkSettingsNote" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,0,0,12" Visibility="Collapsed"/>
-                                <TextBlock Style="{StaticResource Label}" Text="Серверы выбранного источника"/>
-                                <ComboBox x:Name="ServerStrategyBox" Style="{StaticResource RoutingSelect}" Margin="0,0,0,12">
-                                    <ComboBoxItem Content="Выбранный сервер"/>
-                                    <ComboBoxItem Content="Автовыбор по задержке и резервирование"/>
-                                    <ComboBoxItem Content="Резервирование по порядку"/>
-                                    <ComboBoxItem Content="Балансировка нагрузки"/>
-                                </ComboBox>
-                                <Border Background="{DynamicResource Field}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
-                                        CornerRadius="{StaticResource ControlRadius}" Padding="16" Margin="0,0,0,16">
-                                    <StackPanel x:Name="DnsComposer">
-                                        <TextBlock Text="Добавить DNS-сервер" FontWeight="SemiBold" Margin="0,0,0,16"/>
-                                        <TextBlock Style="{StaticResource Label}" Text="Предлагаемые DNS-серверы"/>
-                                        <ComboBox x:Name="DnsPresetBox" DisplayMemberPath="Label" SelectionChanged="DnsPresetChanged" Margin="0,0,0,12"
-                                                  AutomationProperties.Name="Предлагаемые DNS-серверы"/>
-                                        <TextBlock Style="{StaticResource Label}" Text="Протокол"/>
-                                        <ComboBox x:Name="DnsProtocolBox" SelectionChanged="DnsProtocolChanged" Margin="0,0,0,12"
-                                                  AutomationProperties.Name="Протокол DNS">
-                                            <ComboBoxItem Content="DoH · HTTPS" Tag="https" IsSelected="True"/>
-                                            <ComboBoxItem Content="DoT · TLS" Tag="tls"/>
-                                            <ComboBoxItem Content="DoQ · QUIC" Tag="quic"/>
-                                            <ComboBoxItem Content="DNS · UDP" Tag="udp"/>
-                                            <ComboBoxItem Content="DNS · TCP" Tag="tcp"/>
-                                        </ComboBox>
-                                        <Grid Margin="0,0,0,12">
-                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="88"/></Grid.ColumnDefinitions>
-                                            <StackPanel>
-                                                <TextBlock Style="{StaticResource Label}" Text="Адрес сервера · IP или домен"/>
-                                                <TextBox x:Name="DnsAddressBox" MaxLength="253" TextChanged="DnsInputChanged" AutomationProperties.Name="Адрес DNS-сервера"/>
-                                            </StackPanel>
-                                            <StackPanel Grid.Column="2">
-                                                <TextBlock Style="{StaticResource Label}" Text="Порт"/>
-                                                <TextBox x:Name="DnsPortBox" Text="443" MaxLength="5" TextChanged="DnsInputChanged" AutomationProperties.Name="Порт DNS-сервера"/>
-                                            </StackPanel>
-                                        </Grid>
-                                        <StackPanel x:Name="DnsPathPanel" Margin="0,0,0,12">
-                                            <TextBlock Style="{StaticResource Label}" Text="Путь DoH"/>
-                                            <TextBox x:Name="DnsPathBox" Text="/dns-query" MaxLength="2048" TextChanged="DnsInputChanged" AutomationProperties.Name="Путь DoH"/>
-                                        </StackPanel>
-                                        <TextBlock Style="{StaticResource Label}" Text="Использовать"/>
-                                        <ComboBox x:Name="DnsScopeBox" SelectedIndex="0" SelectionChanged="DnsScopeChanged" Margin="0,0,0,12"
-                                                  AutomationProperties.Name="Назначение DNS-сервера">
-                                            <ComboBoxItem Content="DNS по умолчанию"/>
-                                            <ComboBoxItem Content="Для отдельного домена и поддоменов"/>
-                                        </ComboBox>
-                                        <StackPanel x:Name="DnsDomainPanel" Visibility="Collapsed" Margin="0,0,0,12">
-                                            <TextBlock Style="{StaticResource Label}" Text="Домен"/>
-                                            <TextBox x:Name="DnsDomainBox" MaxLength="253" TextChanged="DnsInputChanged" AutomationProperties.Name="Домен для отдельного DNS"/>
-                                        </StackPanel>
-                                        <Button x:Name="AddDnsButton" Content="Добавить в список" Click="AddDnsServer" HorizontalAlignment="Left"/>
-                                        <TextBlock x:Name="DnsComposerStatus" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,12,0,0"
-                                                   Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"/>
-                                    </StackPanel>
-                                </Border>
-                                <TextBlock Style="{StaticResource Label}" Text="DNS по умолчанию · по одному серверу на строку"/>
-                                <TextBox x:Name="ResolversBox" AcceptsReturn="True" Height="82" MaxLength="4096" VerticalScrollBarVisibility="Auto" Margin="0,0,0,12"
-                                         AutomationProperties.Name="Список DNS по умолчанию"/>
-                                <TextBlock Style="{StaticResource Label}" Text="DNS для доменов · домен=DNS"/>
-                                <TextBox x:Name="DomainResolversBox" AcceptsReturn="True" Height="82" MaxLength="8192" VerticalScrollBarVisibility="Auto" Margin="0,0,0,16"
-                                         AutomationProperties.Name="Список DNS для доменов"/>
-                                <Expander x:Name="AdvancedNetworkSettings" Header="Для продвинутых"
-                                          Foreground="{DynamicResource Ink}" Margin="0,0,0,12">
-                                    <StackPanel Margin="0,12,0,0">
-                                        <CheckBox x:Name="FakeIpToggle" Style="{StaticResource SettingToggle}" Content="Fake-IP" Margin="0,0,0,12"/>
-                                        <CheckBox x:Name="GeoRefreshToggle" Style="{StaticResource SettingToggle}" Content="Автоматически обновлять GeoIP и GeoSite" Margin="0,0,0,14"/>
-                                        <TextBlock Style="{StaticResource Label}" Text="Наборы правил · URL | classical/domain/ipcidr | yaml/text/mrs | VPN/DIRECT/REJECT" TextWrapping="Wrap"/>
-                                        <TextBox x:Name="RuleSetsBox" AcceptsReturn="True" Height="82" MaxLength="8192" VerticalScrollBarVisibility="Auto"/>
-                                    </StackPanel>
-                                </Expander>
-                                <Button x:Name="SaveNetworkButton" Content="Сохранить сетевые настройки" Click="SaveNetworkSettings" HorizontalAlignment="Left"/>
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{StaticResource Card}">
-                            <StackPanel>
-                                <DockPanel LastChildFill="True" Margin="0,0,0,16">
-                                    <Border DockPanel.Dock="Right" Padding="9,4" CornerRadius="7" Background="{DynamicResource Selected}">
-                                        <TextBlock x:Name="AppVersionLabel" Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
+                        <local:SettingsColumns x:Name="SettingsSections">
+                            <Expander x:Name="ConnectionSection" Style="{StaticResource SettingsSection}"
+                                      Header="Режим подключения" Tag="Ядро и режим VPN" IsExpanded="True"
+                                      Expanded="SettingsSectionChanged" Collapsed="SettingsSectionChanged">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource Label}" Text="Ядро подключения"/>
+                                    <ComboBox x:Name="ConnectionCore" Style="{StaticResource RoutingSelect}" SelectionChanged="ConnectionCoreChanged"
+                                              AutomationProperties.Name="Ядро подключения" Margin="0,0,0,8">
+                                        <ComboBoxItem Content="Mihomo" IsSelected="True"/>
+                                        <ComboBoxItem Content="sing-box"/>
+                                        <ComboBoxItem Content="Xray"/>
+                                    </ComboBox>
+                                    <TextBlock x:Name="ConnectionCoreNote" Visibility="Collapsed" TextWrapping="Wrap"
+                                               Foreground="{DynamicResource Muted}" Margin="0,0,0,12"/>
+                                    <Border Background="{DynamicResource Field}" BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10">
+                                        <local:ModeSwitchPanel x:Name="SettingsModeSwitch" MinHeight="48">
+                                            <RadioButton x:Name="ProxyMode" Content="PROXY" GroupName="ConnectionMode"
+                                                         Style="{StaticResource ModeSegment}" Checked="ModeChanged" AutomationProperties.Name="PROXY"/>
+                                            <RadioButton x:Name="TunMode" Content="TUN" Grid.Column="1" GroupName="ConnectionMode"
+                                                         Style="{StaticResource ModeSegment}" Checked="ModeChanged" AutomationProperties.Name="TUN"/>
+                                        </local:ModeSwitchPanel>
                                     </Border>
-                                    <TextBlock Style="{StaticResource SectionTitle}" Text="Обновления" Margin="0"/>
-                                </DockPanel>
-                                <CheckBox x:Name="UpdateAtStartup" Content="Проверять при запуске" Margin="0,0,0,12" Click="SaveUpdateSchedule"/>
-                                <TextBlock Style="{StaticResource Label}" Text="Периодическая проверка"/>
-                                <ComboBox x:Name="UpdateInterval" SelectionChanged="SaveUpdateInterval" Margin="0,0,0,12">
-                                    <ComboBoxItem Content="Выключена"/>
-                                    <ComboBoxItem Content="Каждый час"/>
-                                    <ComboBoxItem Content="Каждые 6 часов"/>
-                                    <ComboBoxItem Content="Каждые 12 часов"/>
-                                    <ComboBoxItem Content="Каждые сутки"/>
-                                </ComboBox>
-                                <TextBlock Style="{StaticResource Label}" Text="Канал обновлений"/>
-                                <UniformGrid Columns="2">
-                                    <RadioButton x:Name="StableUpdates" GroupName="UpdateChannel" Style="{StaticResource ModeCard}"
-                                                 Click="SelectUpdateChannel" Margin="0,0,6,0" AutomationProperties.Name="Стабильная версия">
-                                        <TextBlock Text="Стабильная версия" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                                    </RadioButton>
-                                    <RadioButton x:Name="ExperimentalUpdates" GroupName="UpdateChannel" Style="{StaticResource ModeCard}"
-                                                 Click="SelectUpdateChannel" Margin="6,0,0,0" AutomationProperties.Name="Экспериментальная версия">
-                                        <TextBlock Text="Экспериментальная версия" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                                    </RadioButton>
-                                </UniformGrid>
-                                <TextBlock Style="{StaticResource Label}" Text="Сборка" Margin="0,12,0,5"/>
-                                <ComboBox x:Name="UpdateBuilds" Style="{StaticResource RoutingSelect}" DisplayMemberPath="DisplayName"
-                                          SelectionChanged="UpdateBuildChanged" AutomationProperties.Name="Сборка для установки"
-                                          IsEnabled="False"/>
-                                <TextBlock x:Name="UpdateStatus" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"
-                                           Margin="0,10,0,0" AutomationProperties.LiveSetting="Polite"/>
-                                <WrapPanel Margin="0,13,0,0">
-                                    <Button x:Name="InstallUpdateButton" Content="Установить сборку" Click="DownloadUpdate"
-                                            Margin="0,0,0,4" Style="{StaticResource PrimaryButton}"
-                                            ToolTipService.ShowOnDisabled="True"/>
-                                    <Button x:Name="CheckUpdatesButton" Content="Проверить обновления" Click="CheckUpdates"
-                                            Margin="8,0,0,4"/>
-                                </WrapPanel>
-                                <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Margin="0,16,0,0" Padding="0,15,0,0">
-                                    <StackPanel>
-                                        <DockPanel Margin="0,0,0,12">
-                                            <TextBlock x:Name="CoreVersionLabel" DockPanel.Dock="Right" Foreground="{DynamicResource Accent}"
-                                                       VerticalAlignment="Center"/>
-                                            <TextBlock Style="{StaticResource SectionTitle}" Text="Ядро Mihomo" Margin="0"/>
-                                        </DockPanel>
-                                        <ComboBox x:Name="CoreBuilds" Style="{StaticResource RoutingSelect}" DisplayMemberPath="Label"
-                                                  SelectionChanged="CoreBuildChanged" AutomationProperties.Name="Версия ядра Mihomo"/>
-                                        <TextBlock x:Name="CoreUpdateStatus" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"
-                                                   Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
-                                        <WrapPanel Margin="0,10,0,0">
-                                            <Button x:Name="FindCoreBuildsButton" Content="Проверить версии ядра" Click="FindCoreBuilds" Margin="0,0,8,4"/>
-                                            <Button x:Name="InstallCoreBuildButton" Content="Выбрать ядро" Click="InstallCoreBuild" Margin="0,0,0,4"/>
-                                        </WrapPanel>
-                                    </StackPanel>
-                                </Border>
-                            </StackPanel>
-                        </Border>
+                                    <TextBlock x:Name="ConnectionModeDescription" Text="Для приложений, которые используют системный прокси Windows."
+                                               Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,12,0,0" MinHeight="60"/>
+                                </StackPanel>
+                            </Expander>
+                            <Expander x:Name="AppearanceSection" Style="{StaticResource SettingsSection}"
+                                      Header="Оформление" Tag="Тема и режим разработчика" IsExpanded="True"
+                                      Expanded="SettingsSectionChanged" Collapsed="SettingsSectionChanged">
+                                <StackPanel>
+                                    <CheckBox x:Name="LightThemeToggle" Style="{StaticResource SettingToggle}" Content="Светлая тема"
+                                              Checked="ThemeChanged" Unchecked="ThemeChanged"/>
+                                    <CheckBox x:Name="DeveloperModeToggle" Style="{StaticResource SettingToggle}" Content="Режим разработчика"
+                                              Click="DeveloperModeChanged" ToolTip="Показывает задержку маршрута и серверов." Margin="0,12,0,0"/>
+                                </StackPanel>
+                            </Expander>
+                            <Expander x:Name="RoutingSection" Style="{StaticResource SettingsSection}"
+                                      Header="Маршрутизация" Tag="Локальная сеть и Kill Switch" IsExpanded="False"
+                                      Expanded="SettingsSectionChanged" Collapsed="SettingsSectionChanged">
+                                <StackPanel>
+                                    <CheckBox x:Name="BypassLan" Content="Локальная сеть напрямую"
+                                              Style="{StaticResource SettingToggle}" Checked="BypassLanChanged" Unchecked="BypassLanChanged"/>
+                                    <TextBlock Text="Трафик к локальным адресам проходит мимо VPN."
+                                               Foreground="{DynamicResource Muted}" Margin="44,6,0,0" TextWrapping="Wrap"/>
+                                    <CheckBox x:Name="KillSwitchToggle" Content="Kill Switch"
+                                              Style="{StaticResource SettingToggle}" Checked="ModeChanged" Unchecked="ModeChanged" Margin="0,16,0,0"/>
+                                    <TextBlock x:Name="KillSwitchNote" Foreground="{DynamicResource Muted}" Margin="44,6,0,0" TextWrapping="Wrap"/>
+                                    <Button x:Name="KillSwitchRelease" Content="Снять блокировку сети" Click="ReleaseKillSwitch"
+                                            Style="{StaticResource RouteAction}" HorizontalAlignment="Left" Margin="44,10,0,0" Visibility="Collapsed"/>
+                                </StackPanel>
+                            </Expander>
+                            <Expander x:Name="StartupSection" Style="{StaticResource SettingsSection}"
+                                      Header="Запуск и восстановление" Tag="Автозапуск, трей и история" IsExpanded="False"
+                                      Expanded="SettingsSectionChanged" Collapsed="SettingsSectionChanged">
+                                <StackPanel>
+                                    <CheckBox x:Name="StartupToggle" Style="{StaticResource SettingToggle}" Content="Запускать с Windows" Margin="0,0,0,12"/>
+                                    <CheckBox x:Name="StartupVpnToggle" Style="{StaticResource SettingToggle}" Content="Подключать VPN при входе в Windows" Margin="0,0,0,8"/>
+                                    <TextBlock x:Name="StartupVpnStatus" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,0,0,12"
+                                               Text="Linkway запустится в трее. Для настройки Windows запросит права администратора."/>
+                                    <CheckBox x:Name="AutoConnectToggle" Style="{StaticResource SettingToggle}" Content="Подключать VPN при запуске" Margin="0,0,0,12"/>
+                                    <CheckBox x:Name="AutoRecoverToggle" Style="{StaticResource SettingToggle}" Content="Восстанавливать подключение после сна или сбоя" Margin="0,0,0,12"/>
+                                    <CheckBox x:Name="TrayToggle" Style="{StaticResource SettingToggle}" Content="Убирать окно в трей при минимизации" Margin="0,0,0,12"/>
+                                    <TextBlock Style="{StaticResource Label}" Text="При закрытии Linkway"/>
+                                    <ComboBox x:Name="CloseActionBox" Style="{StaticResource RoutingSelect}" Margin="0,0,0,12"
+                                              AutomationProperties.Name="Действие при закрытии Linkway"/>
+                                    <CheckBox x:Name="HistoryToggle" Style="{StaticResource SettingToggle}" Content="Хранить историю подключений" Margin="0,0,0,14"/>
+                                    <Button Content="Сохранить" HorizontalAlignment="Left" Click="SaveDesktopSettings"/>
+                                </StackPanel>
+                            </Expander>
+                            <Expander x:Name="NetworkSettings" Style="{StaticResource SettingsSection}"
+                                      Header="DNS и выбор сервера" Tag="DNS и стратегия подключения" IsExpanded="False"
+                                      Expanded="SettingsSectionChanged" Collapsed="SettingsSectionChanged">
+                                <StackPanel>
+                                    <TextBlock x:Name="NetworkSettingsNote" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,0,0,12" Visibility="Collapsed"/>
+                                    <TextBlock Style="{StaticResource Label}" Text="Серверы выбранного источника"/>
+                                    <ComboBox x:Name="ServerStrategyBox" Style="{StaticResource RoutingSelect}" Margin="0,0,0,12">
+                                        <ComboBoxItem Content="Выбранный сервер"/>
+                                        <ComboBoxItem Content="Автовыбор по задержке и резервирование"/>
+                                        <ComboBoxItem Content="Резервирование по порядку"/>
+                                        <ComboBoxItem Content="Балансировка нагрузки"/>
+                                    </ComboBox>
+                                    <Border Background="{DynamicResource Field}" BorderBrush="{DynamicResource Line}" BorderThickness="1"
+                                            CornerRadius="{StaticResource ControlRadius}" Padding="16" Margin="0,0,0,16">
+                                        <StackPanel x:Name="DnsComposer">
+                                            <TextBlock Text="Добавить DNS-сервер" FontWeight="SemiBold" Margin="0,0,0,16"/>
+                                            <TextBlock Style="{StaticResource Label}" Text="Предлагаемые DNS-серверы"/>
+                                            <ComboBox x:Name="DnsPresetBox" DisplayMemberPath="Label" SelectionChanged="DnsPresetChanged" Margin="0,0,0,12"
+                                                      AutomationProperties.Name="Предлагаемые DNS-серверы"/>
+                                            <TextBlock Style="{StaticResource Label}" Text="Протокол"/>
+                                            <ComboBox x:Name="DnsProtocolBox" SelectionChanged="DnsProtocolChanged" Margin="0,0,0,12"
+                                                      AutomationProperties.Name="Протокол DNS">
+                                                <ComboBoxItem Content="DoH · HTTPS" Tag="https" IsSelected="True"/>
+                                                <ComboBoxItem Content="DoT · TLS" Tag="tls"/>
+                                                <ComboBoxItem Content="DoQ · QUIC" Tag="quic"/>
+                                                <ComboBoxItem Content="DNS · UDP" Tag="udp"/>
+                                                <ComboBoxItem Content="DNS · TCP" Tag="tcp"/>
+                                            </ComboBox>
+                                            <Grid Margin="0,0,0,12">
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="12"/><ColumnDefinition Width="88"/></Grid.ColumnDefinitions>
+                                                <StackPanel>
+                                                    <TextBlock Style="{StaticResource Label}" Text="Адрес сервера · IP или домен"/>
+                                                    <TextBox x:Name="DnsAddressBox" MaxLength="253" TextChanged="DnsInputChanged" AutomationProperties.Name="Адрес DNS-сервера"/>
+                                                </StackPanel>
+                                                <StackPanel Grid.Column="2">
+                                                    <TextBlock Style="{StaticResource Label}" Text="Порт"/>
+                                                    <TextBox x:Name="DnsPortBox" Text="443" MaxLength="5" TextChanged="DnsInputChanged" AutomationProperties.Name="Порт DNS-сервера"/>
+                                                </StackPanel>
+                                            </Grid>
+                                            <StackPanel x:Name="DnsPathPanel" Margin="0,0,0,12">
+                                                <TextBlock Style="{StaticResource Label}" Text="Путь DoH"/>
+                                                <TextBox x:Name="DnsPathBox" Text="/dns-query" MaxLength="2048" TextChanged="DnsInputChanged" AutomationProperties.Name="Путь DoH"/>
+                                            </StackPanel>
+                                            <TextBlock Style="{StaticResource Label}" Text="Использовать"/>
+                                            <ComboBox x:Name="DnsScopeBox" SelectedIndex="0" SelectionChanged="DnsScopeChanged" Margin="0,0,0,12"
+                                                      AutomationProperties.Name="Назначение DNS-сервера">
+                                                <ComboBoxItem Content="DNS по умолчанию"/>
+                                                <ComboBoxItem Content="Для отдельного домена и поддоменов"/>
+                                            </ComboBox>
+                                            <StackPanel x:Name="DnsDomainPanel" Visibility="Collapsed" Margin="0,0,0,12">
+                                                <TextBlock Style="{StaticResource Label}" Text="Домен"/>
+                                                <TextBox x:Name="DnsDomainBox" MaxLength="253" TextChanged="DnsInputChanged" AutomationProperties.Name="Домен для отдельного DNS"/>
+                                            </StackPanel>
+                                            <Button x:Name="AddDnsButton" Content="Добавить в список" Click="AddDnsServer" HorizontalAlignment="Left"/>
+                                            <TextBlock x:Name="DnsComposerStatus" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,12,0,0"
+                                                       Visibility="Collapsed" AutomationProperties.LiveSetting="Polite"/>
+                                        </StackPanel>
+                                    </Border>
+                                    <TextBlock Style="{StaticResource Label}" Text="DNS по умолчанию · по одному серверу на строку"/>
+                                    <TextBox x:Name="ResolversBox" AcceptsReturn="True" Height="82" MaxLength="4096" VerticalScrollBarVisibility="Auto" Margin="0,0,0,12"
+                                             AutomationProperties.Name="Список DNS по умолчанию"/>
+                                    <TextBlock Style="{StaticResource Label}" Text="DNS для доменов · домен=DNS"/>
+                                    <TextBox x:Name="DomainResolversBox" AcceptsReturn="True" Height="82" MaxLength="8192" VerticalScrollBarVisibility="Auto" Margin="0,0,0,16"
+                                             AutomationProperties.Name="Список DNS для доменов"/>
+                                    <Expander x:Name="AdvancedNetworkSettings" Header="Для продвинутых"
+                                              Foreground="{DynamicResource Ink}" Margin="0,0,0,12">
+                                        <StackPanel Margin="0,12,0,0">
+                                            <CheckBox x:Name="FakeIpToggle" Style="{StaticResource SettingToggle}" Content="Fake-IP" Margin="0,0,0,12"/>
+                                            <CheckBox x:Name="GeoRefreshToggle" Style="{StaticResource SettingToggle}" Content="Автоматически обновлять GeoIP и GeoSite" Margin="0,0,0,14"/>
+                                            <TextBlock Style="{StaticResource Label}" Text="Наборы правил · URL | classical/domain/ipcidr | yaml/text/mrs | VPN/DIRECT/REJECT" TextWrapping="Wrap"/>
+                                            <TextBox x:Name="RuleSetsBox" AcceptsReturn="True" Height="82" MaxLength="8192" VerticalScrollBarVisibility="Auto"/>
+                                        </StackPanel>
+                                    </Expander>
+                                    <Button x:Name="SaveNetworkButton" Content="Сохранить сетевые настройки" Click="SaveNetworkSettings" HorizontalAlignment="Left"/>
+                                </StackPanel>
+                            </Expander>
+                            <Expander x:Name="UpdatesSection" Style="{StaticResource SettingsSection}"
+                                      Header="Обновления" Tag="Приложение и ядро Mihomo" IsExpanded="False"
+                                      Expanded="SettingsSectionChanged" Collapsed="SettingsSectionChanged">
+                                <StackPanel>
+                                    <DockPanel LastChildFill="True" Margin="0,0,0,16">
+                                        <Border DockPanel.Dock="Right" Padding="9,4" CornerRadius="7" Background="{DynamicResource Selected}">
+                                            <TextBlock x:Name="AppVersionLabel" Foreground="{DynamicResource Accent}" VerticalAlignment="Center"/>
+                                        </Border>
+
+                                    </DockPanel>
+                                    <CheckBox x:Name="UpdateAtStartup" Content="Проверять при запуске" Margin="0,0,0,12" Click="SaveUpdateSchedule"/>
+                                    <TextBlock Style="{StaticResource Label}" Text="Периодическая проверка"/>
+                                    <ComboBox x:Name="UpdateInterval" SelectionChanged="SaveUpdateInterval" Margin="0,0,0,12">
+                                        <ComboBoxItem Content="Выключена"/>
+                                        <ComboBoxItem Content="Каждый час"/>
+                                        <ComboBoxItem Content="Каждые 6 часов"/>
+                                        <ComboBoxItem Content="Каждые 12 часов"/>
+                                        <ComboBoxItem Content="Каждые сутки"/>
+                                    </ComboBox>
+                                    <TextBlock Style="{StaticResource Label}" Text="Канал обновлений"/>
+                                    <UniformGrid Columns="2">
+                                        <RadioButton x:Name="StableUpdates" GroupName="UpdateChannel" Style="{StaticResource ModeCard}"
+                                                     Click="SelectUpdateChannel" Margin="0,0,6,0" AutomationProperties.Name="Стабильная версия">
+                                            <TextBlock Text="Стабильная версия" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                        </RadioButton>
+                                        <RadioButton x:Name="ExperimentalUpdates" GroupName="UpdateChannel" Style="{StaticResource ModeCard}"
+                                                     Click="SelectUpdateChannel" Margin="6,0,0,0" AutomationProperties.Name="Экспериментальная версия">
+                                            <TextBlock Text="Экспериментальная версия" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                        </RadioButton>
+                                    </UniformGrid>
+                                    <TextBlock Style="{StaticResource Label}" Text="Сборка" Margin="0,12,0,5"/>
+                                    <ComboBox x:Name="UpdateBuilds" Style="{StaticResource RoutingSelect}" DisplayMemberPath="DisplayName"
+                                              SelectionChanged="UpdateBuildChanged" AutomationProperties.Name="Сборка для установки"
+                                              IsEnabled="False"/>
+                                    <TextBlock x:Name="UpdateStatus" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"
+                                               Margin="0,10,0,0" AutomationProperties.LiveSetting="Polite"/>
+                                    <WrapPanel Margin="0,13,0,0">
+                                        <Button x:Name="InstallUpdateButton" Content="Установить сборку" Click="DownloadUpdate"
+                                                Margin="0,0,0,4" Style="{StaticResource PrimaryButton}"
+                                                ToolTipService.ShowOnDisabled="True"/>
+                                        <Button x:Name="CheckUpdatesButton" Content="Проверить обновления" Click="CheckUpdates"
+                                                Margin="8,0,0,4"/>
+                                    </WrapPanel>
+                                    <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Margin="0,16,0,0" Padding="0,15,0,0">
+                                        <StackPanel>
+                                            <DockPanel Margin="0,0,0,12">
+                                                <TextBlock x:Name="CoreVersionLabel" DockPanel.Dock="Right" Foreground="{DynamicResource Accent}"
+                                                           VerticalAlignment="Center"/>
+                                                <TextBlock Style="{StaticResource SectionTitle}" Text="Ядро Mihomo" Margin="0"/>
+                                            </DockPanel>
+                                            <ComboBox x:Name="CoreBuilds" Style="{StaticResource RoutingSelect}" DisplayMemberPath="Label"
+                                                      SelectionChanged="CoreBuildChanged" AutomationProperties.Name="Версия ядра Mihomo"/>
+                                            <TextBlock x:Name="CoreUpdateStatus" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"
+                                                       Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
+                                            <WrapPanel Margin="0,10,0,0">
+                                                <Button x:Name="FindCoreBuildsButton" Content="Проверить версии ядра" Click="FindCoreBuilds" Margin="0,0,8,4"/>
+                                                <Button x:Name="InstallCoreBuildButton" Content="Выбрать ядро" Click="InstallCoreBuild" Margin="0,0,0,4"/>
+                                            </WrapPanel>
+                                        </StackPanel>
+                                    </Border>
+                                </StackPanel>
+                            </Expander>
+                        </local:SettingsColumns>
                     </StackPanel>
                 </Grid>
             </ScrollViewer>

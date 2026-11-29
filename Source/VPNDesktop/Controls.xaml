@@ -534,6 +534,124 @@
             </Setter.Value>
         </Setter>
     </Style>
+    <Style x:Key="ModeSegment" TargetType="RadioButton">
+        <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="RadioButton">
+                    <Border x:Name="Segment" Background="Transparent" CornerRadius="7" Margin="4" Padding="12,8"
+                            BorderBrush="Transparent" BorderThickness="1">
+                        <Grid>
+                            <Border x:Name="HoverLayer" Background="{DynamicResource Hover}" CornerRadius="6" Opacity="0"/>
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+                        </Grid>
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="HoverLayer" Property="Opacity" Value="0.35"/>
+                        </Trigger>
+                        <Trigger Property="IsChecked" Value="True">
+                            <Setter Property="Foreground" Value="{DynamicResource Accent}"/>
+                        </Trigger>
+                        <Trigger Property="IsKeyboardFocused" Value="True">
+                            <Setter TargetName="Segment" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                        </Trigger>
+                        <Trigger Property="IsEnabled" Value="False">
+                            <Setter Property="Opacity" Value="0.5"/>
+                            <Setter Property="Cursor" Value="Arrow"/>
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
+    <Style x:Key="SettingsSection" TargetType="Expander">
+        <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="Template">
+            <Setter.Value>
+                <ControlTemplate TargetType="Expander">
+                    <Border Background="{DynamicResource Panel}" BorderBrush="{DynamicResource Line}"
+                            BorderThickness="1" CornerRadius="{StaticResource CardRadius}">
+                        <StackPanel>
+                            <ToggleButton x:Name="SectionButton"
+                                          IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                                          Content="{TemplateBinding Header}" Tag="{TemplateBinding Tag}"
+                                          Foreground="{TemplateBinding Foreground}" Cursor="Hand"
+                                          AutomationProperties.Name="{Binding Header, RelativeSource={RelativeSource TemplatedParent}}">
+                                <ToggleButton.Template>
+                                    <ControlTemplate TargetType="ToggleButton">
+                                        <Border x:Name="HeaderSurface" Background="Transparent" Padding="20,18"
+                                                BorderThickness="1" BorderBrush="Transparent" CornerRadius="{StaticResource CardRadius}">
+                                            <Grid>
+                                                <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="32"/></Grid.ColumnDefinitions>
+                                                <StackPanel Margin="0,0,8,0">
+                                                    <ContentPresenter TextElement.FontSize="17" TextElement.FontWeight="SemiBold" RecognizesAccessKey="True"/>
+                                                    <TextBlock Text="{TemplateBinding Tag}" FontSize="12" Foreground="{DynamicResource Muted}"
+                                                               TextWrapping="Wrap" Margin="0,5,0,0"/>
+                                                </StackPanel>
+                                                <Border Grid.Column="1" Width="28" Height="28" CornerRadius="8"
+                                                        Background="{DynamicResource Field}" VerticalAlignment="Center">
+                                                    <Path x:Name="SectionChevron" Data="M0,0 L5,5 10,0" Stretch="Uniform" Width="10" Height="5"
+                                                          Stroke="{DynamicResource Muted}" StrokeThickness="1.6"
+                                                          StrokeStartLineCap="Round" StrokeEndLineCap="Round"
+                                                          VerticalAlignment="Center" HorizontalAlignment="Center" RenderTransformOrigin="0.5,0.5">
+                                                        <Path.RenderTransform><RotateTransform x:Name="SectionRotation"/></Path.RenderTransform>
+                                                    </Path>
+                                                </Border>
+                                            </Grid>
+                                        </Border>
+                                        <ControlTemplate.Triggers>
+                                            <Trigger Property="IsMouseOver" Value="True">
+                                                <Setter TargetName="HeaderSurface" Property="Background" Value="{DynamicResource Hover}"/>
+                                            </Trigger>
+                                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                                <Setter TargetName="HeaderSurface" Property="BorderBrush" Value="{DynamicResource Accent}"/>
+                                            </Trigger>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding IsChecked, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                                    <Condition Binding="{Binding Source={x:Static SystemParameters.ClientAreaAnimation}}" Value="False"/>
+                                                </MultiDataTrigger.Conditions>
+                                                <Setter TargetName="SectionChevron" Property="RenderTransform"><Setter.Value><RotateTransform Angle="180"/></Setter.Value></Setter>
+                                            </MultiDataTrigger>
+                                            <MultiDataTrigger>
+                                                <MultiDataTrigger.Conditions>
+                                                    <Condition Binding="{Binding IsChecked, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                                    <Condition Binding="{Binding Source={x:Static SystemParameters.ClientAreaAnimation}}" Value="True"/>
+                                                </MultiDataTrigger.Conditions>
+                                                <MultiDataTrigger.EnterActions>
+                                                    <BeginStoryboard><Storyboard>
+                                                        <DoubleAnimation Storyboard.TargetName="SectionChevron" Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)" To="180" Duration="0:0:0.24">
+                                                            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseInOut"/></DoubleAnimation.EasingFunction>
+                                                        </DoubleAnimation>
+                                                    </Storyboard></BeginStoryboard>
+                                                </MultiDataTrigger.EnterActions>
+                                                <MultiDataTrigger.ExitActions>
+                                                    <BeginStoryboard><Storyboard>
+                                                        <DoubleAnimation Storyboard.TargetName="SectionChevron" Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)" To="0" Duration="0:0:0.24">
+                                                            <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseInOut"/></DoubleAnimation.EasingFunction>
+                                                        </DoubleAnimation>
+                                                    </Storyboard></BeginStoryboard>
+                                                </MultiDataTrigger.ExitActions>
+                                            </MultiDataTrigger>
+                                        </ControlTemplate.Triggers>
+                                    </ControlTemplate>
+                                </ToggleButton.Template>
+                            </ToggleButton>
+                            <local:SettingsReveal x:Name="SectionReveal" IsOpen="{TemplateBinding IsExpanded}"
+                                                  IsEnabled="{TemplateBinding IsExpanded}">
+                                <ContentPresenter Margin="20,0,20,20" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"/>
+                            </local:SettingsReveal>
+                        </StackPanel>
+                    </Border>
+                </ControlTemplate>
+            </Setter.Value>
+        </Setter>
+    </Style>
     <Style x:Key="SettingToggle" TargetType="CheckBox">
         <Setter Property="MinHeight" Value="32"/>
         <Setter Property="FontFamily" Value="{StaticResource UiFont}"/>
@@ -547,18 +665,54 @@
                         <Border x:Name="Track" DockPanel.Dock="Left" Width="34" Height="20" CornerRadius="10"
                                 Background="{DynamicResource Hover}" BorderBrush="{DynamicResource Line}"
                                 BorderThickness="1" Margin="0,0,10,0" VerticalAlignment="Center">
-                            <Ellipse x:Name="Thumb" Width="12" Height="12" HorizontalAlignment="Left"
-                                     Fill="{DynamicResource Muted}" Margin="3,0"/>
+                            <Grid>
+                                <Border x:Name="ActiveTrack" Background="{DynamicResource Selected}" BorderBrush="{DynamicResource Accent}"
+                                        BorderThickness="1" CornerRadius="10" Margin="-1" Opacity="0"/>
+                                <Grid x:Name="Thumb" Width="12" Height="12" HorizontalAlignment="Left" Margin="3,0">
+                                    <Grid.RenderTransform><TranslateTransform x:Name="ThumbSlide"/></Grid.RenderTransform>
+                                    <Ellipse Fill="{DynamicResource Muted}"/>
+                                    <Ellipse x:Name="ActiveThumb" Fill="{DynamicResource Accent}" Opacity="0"/>
+                                </Grid>
+                            </Grid>
                         </Border>
                         <ContentPresenter VerticalAlignment="Center" RecognizesAccessKey="True"/>
                     </DockPanel>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter TargetName="Track" Property="Background" Value="{DynamicResource Selected}"/>
-                            <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource Accent}"/>
-                            <Setter TargetName="Thumb" Property="Fill" Value="{DynamicResource Accent}"/>
-                            <Setter TargetName="Thumb" Property="HorizontalAlignment" Value="Right"/>
+                            <Setter TargetName="ActiveTrack" Property="Opacity" Value="1"/>
+                            <Setter TargetName="ActiveThumb" Property="Opacity" Value="1"/>
                         </Trigger>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsChecked, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                <Condition Binding="{Binding Source={x:Static SystemParameters.ClientAreaAnimation}}" Value="False"/>
+                            </MultiDataTrigger.Conditions>
+                            <Setter TargetName="Thumb" Property="RenderTransform"><Setter.Value><TranslateTransform X="12"/></Setter.Value></Setter>
+                        </MultiDataTrigger>
+                        <MultiDataTrigger>
+                            <MultiDataTrigger.Conditions>
+                                <Condition Binding="{Binding IsChecked, RelativeSource={RelativeSource Self}}" Value="True"/>
+                                <Condition Binding="{Binding Source={x:Static SystemParameters.ClientAreaAnimation}}" Value="True"/>
+                            </MultiDataTrigger.Conditions>
+                            <MultiDataTrigger.EnterActions>
+                                <BeginStoryboard><Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="ThumbSlide" Storyboard.TargetProperty="X" To="12" Duration="0:0:0.22">
+                                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                                    </DoubleAnimation>
+                                    <DoubleAnimation Storyboard.TargetName="ActiveTrack" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.18"/>
+                                    <DoubleAnimation Storyboard.TargetName="ActiveThumb" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.18"/>
+                                </Storyboard></BeginStoryboard>
+                            </MultiDataTrigger.EnterActions>
+                            <MultiDataTrigger.ExitActions>
+                                <BeginStoryboard><Storyboard>
+                                    <DoubleAnimation Storyboard.TargetName="ThumbSlide" Storyboard.TargetProperty="X" To="0" Duration="0:0:0.22">
+                                        <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
+                                    </DoubleAnimation>
+                                    <DoubleAnimation Storyboard.TargetName="ActiveTrack" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.18"/>
+                                    <DoubleAnimation Storyboard.TargetName="ActiveThumb" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.18"/>
+                                </Storyboard></BeginStoryboard>
+                            </MultiDataTrigger.ExitActions>
+                        </MultiDataTrigger>
                         <Trigger Property="IsKeyboardFocused" Value="True">
                             <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource Accent}"/>
                         </Trigger>
