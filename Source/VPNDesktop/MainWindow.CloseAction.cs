@@ -16,7 +16,7 @@ public partial class MainWindow
 
     private WindowCloseAction? ChooseCloseAction()
     {
-        var body = new StackPanel { Margin = new Thickness(20) };
+        var body = new StackPanel { Margin = (Thickness)FindResource("CardPadding") };
         var dialog = CreateRoutingDialog(this, "Закрытие Linkway", body);
         dialog.Width = 440;
         var options = new List<RadioButton>();

@@ -7,7 +7,7 @@ using VPNDesktop;
 
 internal static class UiSmoke
 {
-    public static Task RunAsync()
+    public static Task RunAsync(string? screenshotDirectory = null)
     {
         var completion = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var thread = new Thread(() =>
@@ -66,6 +66,8 @@ internal static class UiSmoke
                 var diagnostics = (RadioButton)window.FindName("DiagnosticsNav");
                 if (((StackPanel)diagnostics.Content).Children.OfType<Path>().Single().Stroke is null)
                     throw new InvalidOperationException("The diagnostic navigation icon has no stroke.");
+                if (screenshotDirectory is not null)
+                    CapturePages(window, screenshotDirectory);
                 Console.WriteLine("PASS WPF pages and routing dialog controls render in both themes");
                 window.Close();
                 completion.SetResult();
@@ -260,5 +262,72 @@ internal static class UiSmoke
         layout.UpdateLayout();
         var bitmap = new RenderTargetBitmap(1120, 765, 96, 96, PixelFormats.Pbgra32);
         bitmap.Render(layout);
+    }
+
+    private static void CapturePages(MainWindow window, string directory)
+    {
+        System.IO.Directory.CreateDirectory(directory);
+        string[] names = ["Connection", "Profiles", "Cabinet", "Routing", "Diagnostics", "Settings"];
+        var pages = names.Select(name => (FrameworkElement)window.FindName(name + "Page")).ToArray();
+        var layout = (FrameworkElement)window.Content;
+        var scroll = (ScrollViewer)window.FindName("PageScroll");
+        foreach (bool light in new[] { false, true })
+        {
+            window.ApplyTheme(light);
+            string theme = light ? "light" : "dark";
+            foreach (int width in new[] { 1120, 790 })
+            {
+                for (int index = 0; index < pages.Length; index++)
+                {
+                    ((RadioButton)window.FindName(names[index] + "Nav")).IsChecked = true;
+                    foreach (var page in pages)
+                        page.Visibility = page == pages[index] ? Visibility.Visible : Visibility.Collapsed;
+                    scroll.ScrollToTop();
+                    Save(layout, width, 765, $"{theme}-{width}-{names[index]}");
+                    if (names[index] == "Settings")
+                    {
+                        scroll.ScrollToEnd();
+                        Save(layout, width, 765, $"{theme}-{width}-Updates");
+                    }
+                }
+            }
+
+            var body = new StackPanel { Margin = new Thickness(24) };
+            var dialog = window.CreateRoutingDialog(null, "Оформление Linkway", body);
+            try
+            {
+                body.Children.Add(new TextBlock { Text = "Правило маршрутизации", Style = (Style)window.FindResource("SectionTitle") });
+                body.Children.Add(new TextBox { Text = "example.org", Margin = new Thickness(0, 0, 0, 12) });
+                body.Children.Add(new PasswordBox { Password = "preview", Margin = new Thickness(0, 0, 0, 12) });
+                var select = new ComboBox { ItemsSource = new[] { "Основной сервер", "Напрямую", "Блокировка" }, SelectedIndex = 0, Margin = new Thickness(0, 0, 0, 12) };
+                body.Children.Add(select);
+                body.Children.Add(new CheckBox { Content = "Применять правило", IsChecked = true, Margin = new Thickness(0, 0, 0, 12) });
+                body.Children.Add(new CheckBox { Content = "Недоступная настройка", IsEnabled = false, Margin = new Thickness(0, 0, 0, 12) });
+                var actions = new WrapPanel();
+                actions.Children.Add(new Button { Content = "Сохранить", Style = (Style)window.FindResource("PrimaryButton"), Margin = new Thickness(0, 0, 8, 0) });
+                actions.Children.Add(new Button { Content = "Отмена" });
+                body.Children.Add(actions);
+                Save((FrameworkElement)dialog.Content, 565, 410, $"{theme}-dialog");
+            }
+            finally { dialog.Close(); }
+        }
+        Console.WriteLine($"Saved preview screenshots: {System.IO.Path.GetFullPath(directory)}");
+
+        void Save(FrameworkElement element, int width, int height, string name)
+        {
+            element.Measure(new Size(width, height));
+            element.Arrange(new Rect(0, 0, width, height));
+            element.UpdateLayout();
+            var bitmap = new RenderTargetBitmap(width, height, 96, 96, PixelFormats.Pbgra32);
+            var background = new DrawingVisual();
+            using (var drawing = background.RenderOpen())
+                drawing.DrawRectangle((Brush)window.FindResource("Surface"), null, new Rect(0, 0, width, height));
+            bitmap.Render(background);
+            bitmap.Render(element);
+            var encoder = new PngBitmapEncoder();
+            encoder.Frames.Add(BitmapFrame.Create(bitmap));
+            using var output = System.IO.File.Create(System.IO.Path.Combine(directory, name + ".png"));
+            encoder.Save(output);
+        }
     }
 }

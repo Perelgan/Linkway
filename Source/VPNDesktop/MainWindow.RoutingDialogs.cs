@@ -214,7 +214,7 @@ public partial class MainWindow
 
     private Editor NewEditor(Window owner, string title)
     {
-        var body = new StackPanel { Margin = new Thickness(23, 18, 23, 22) };
+        var body = new StackPanel { Margin = (Thickness)FindResource("CardPadding") };
         return new(CreateRoutingDialog(owner, title, body), body);
     }
 
@@ -276,7 +276,7 @@ public partial class MainWindow
 
     private void AddFieldLabel(Editor editor, string label) => editor.Body.Children.Add(new TextBlock
     {
-        Text = label, Foreground = BrushFor("Muted"), Margin = new Thickness(0, 10, 0, 5)
+        Text = label, Style = (Style)FindResource("Label"), Margin = new Thickness(0, 16, 0, 8)
     });
 
     private static WrapPanel ActionRow(Panel parent)

@@ -9,7 +9,8 @@ using VPNDesktop;
 
 if (args.Contains("--ui", StringComparer.Ordinal))
 {
-    await UiSmoke.RunAsync();
+    int screenshots = Array.IndexOf(args, "--screenshots");
+    await UiSmoke.RunAsync(screenshots >= 0 && screenshots + 1 < args.Length ? args[screenshots + 1] : null);
     return;
 }
 
