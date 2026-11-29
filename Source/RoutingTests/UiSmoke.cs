@@ -71,6 +71,7 @@ internal static class UiSmoke
                     throw new InvalidOperationException("The diagnostic navigation icon has no stroke.");
                 VerifySettingsLayout(window);
                 VerifyPageSections(window);
+                VerifyAllPageColumns(window);
                 VerifySectionPersistence(window);
                 VerifySettingsMotion(window);
                 VerifySettingsCardMovement();
@@ -202,6 +203,76 @@ internal static class UiSmoke
         }
         ((Expander)window.FindName("JournalSection")).IsExpanded = false;
         ((Expander)window.FindName("HistorySection")).IsExpanded = false;
+    }
+
+    private static void VerifyAllPageColumns(MainWindow window)
+    {
+        var layout = (FrameworkElement)window.Content;
+        foreach (bool light in new[] { false, true })
+        {
+            window.ApplyTheme(light);
+            foreach (var (page, name) in new[]
+            {
+                ("Profiles", "ProfilesSections"), ("Cabinet", "CabinetSections"),
+                ("Support", "SupportContent"), ("Diagnostics", "DiagnosticsSections"),
+                ("Settings", "SettingsSections")
+            })
+            {
+                if (page == "Cabinet") CabinetUiFixture.Apply(window);
+                if (page == "Support") SupportUiFixture.Apply(window);
+                try
+                {
+                    ((RadioButton)window.FindName(page + "Nav")).IsChecked = true;
+                    var columns = (SettingsColumns)window.FindName(name);
+                    if (!columns.BalanceColumns)
+                        throw new InvalidOperationException($"{page} must balance its cards by height.");
+                    var sections = columns.Children.OfType<Expander>().ToArray();
+                    var states = sections.Select(section => section.IsExpanded).ToArray();
+                    try
+                    {
+                        // Mixed sizes expose layouts that alternate cards or pin one to a fixed column.
+                        for (int index = 0; index < sections.Length; index++)
+                            sections[index].IsExpanded = index == 0;
+                        foreach (int width in new[] { 1120, 790, 1120 })
+                        {
+                            layout.Measure(new Size(width, 765));
+                            layout.Arrange(new Rect(0, 0, width, 765));
+                            layout.UpdateLayout();
+                            VerifyPackedPage(columns, page);
+                        }
+                        foreach (var section in sections) section.IsExpanded = true;
+                        Render(layout);
+                        VerifyPackedPage(columns, page);
+                    }
+                    finally
+                    {
+                        for (int index = 0; index < sections.Length; index++)
+                            sections[index].IsExpanded = states[index];
+                    }
+                }
+                finally
+                {
+                    if (page == "Support") SupportUiFixture.Clear(window);
+                    if (page == "Cabinet") CabinetUiFixture.Clear(window);
+                }
+            }
+        }
+        Console.WriteLine("PASS balanced page columns: sources, account, support, diagnostics and settings; both themes and widths");
+    }
+
+    private static void VerifyPackedPage(SettingsColumns columns, string page)
+    {
+        int count = columns.ActualWidth >= 700 ? 2 : 1;
+        double width = (columns.ActualWidth - 16 * (count - 1)) / count;
+        double[] heights = new double[count];
+        foreach (var card in columns.Children.OfType<FrameworkElement>().Where(card => card.Visibility != Visibility.Collapsed))
+        {
+            int shortest = count == 2 && heights[1] < heights[0] ? 1 : 0;
+            var expected = new Point(shortest * (width + 16), heights[shortest]);
+            if ((card.TranslatePoint(new Point(), columns) - expected).Length > 1)
+                throw new InvalidOperationException($"{page} must place each card in the shorter column without gaps or overlap.");
+            heights[shortest] += card.DesiredSize.Height + 16;
+        }
     }
 
     private static void VerifySectionPersistence(MainWindow window)

@@ -463,7 +463,7 @@
                                     </WrapPanel>
                                 </StackPanel>
                             </Expander>
-                            <Expander x:Name="AccountTariffsSection" Grid.Column="1" Style="{StaticResource SettingsSection}" Header="Подключить тариф"
+                            <Expander x:Name="AccountTariffsSection" Style="{StaticResource SettingsSection}" Header="Подключить тариф"
                                 Tag="Покупка с баланса" IsExpanded="True" Expanded="PageSectionChanged" Collapsed="PageSectionChanged">
                                 <StackPanel>
                                     <Button x:Name="CabinetCatalogRefresh" Content="Обновить тарифы" Click="RefreshCabinetCatalog" HorizontalAlignment="Left" Margin="0,0,0,12"/>
@@ -952,7 +952,7 @@
                         </DockPanel>
                         <TextBlock x:Name="SettingsLocked" Visibility="Collapsed" Foreground="{DynamicResource Muted}"
                                    Text="Для смены режима или ядра сначала отключите VPN." TextWrapping="Wrap" Margin="0,0,0,13"/>
-                        <local:SettingsColumns x:Name="SettingsSections" BalanceColumns="True">
+                        <local:SettingsColumns x:Name="SettingsSections">
                             <Expander x:Name="ConnectionSection" Style="{StaticResource SettingsSection}"
                                       Header="Подключение и маршрутизация" Tag="Ядро, режим VPN, локальная сеть и Kill Switch" IsExpanded="True"
                                       Expanded="PageSectionChanged" Collapsed="PageSectionChanged">

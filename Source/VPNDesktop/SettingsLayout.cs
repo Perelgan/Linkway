@@ -6,12 +6,12 @@ using System.Windows.Media.Animation;
 
 namespace VPNDesktop;
 
-// Sections stack without empty rows; settings can balance cards between columns by height.
+// Page cards fill the shorter column and move smoothly when their layout changes.
 public sealed class SettingsColumns : Panel
 {
     public static readonly DependencyProperty BalanceColumnsProperty = DependencyProperty.Register(
         nameof(BalanceColumns), typeof(bool), typeof(SettingsColumns),
-        new FrameworkPropertyMetadata(false, FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsArrange));
+        new FrameworkPropertyMetadata(true, FrameworkPropertyMetadataOptions.AffectsMeasure | FrameworkPropertyMetadataOptions.AffectsArrange));
 
     public bool BalanceColumns { get => (bool)GetValue(BalanceColumnsProperty); set => SetValue(BalanceColumnsProperty, value); }
 
