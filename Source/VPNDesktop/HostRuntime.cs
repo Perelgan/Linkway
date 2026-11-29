@@ -67,7 +67,8 @@ internal static class HostRuntime
             if (File.Exists(driver))
                 File.Copy(driver, Path.Combine(runtime, "wintun.dll"));
             if (kind == CoreKind.SingBox)
-                File.Copy(SingBoxInstallation.Executable, Path.Combine(runtime, SingBoxInstallation.ExecutableName));
+                foreach (string name in SingBoxInstallation.FileNames)
+                    File.Copy(Path.Combine(Path.GetDirectoryName(SingBoxInstallation.Executable)!, name), Path.Combine(runtime, name));
             if (kind == CoreKind.Xray)
                 foreach (string name in XrayInstallation.FileNames)
                     File.Copy(Path.Combine(XrayInstallation.DirectoryPath, name), Path.Combine(runtime, name), overwrite: true);

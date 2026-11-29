@@ -47,7 +47,7 @@ public partial class MainWindow
 
     private IEnumerable<Expander> PageSections() => SectionPages()
         .SelectMany(page => page.Columns.Children.OfType<Expander>())
-        .Concat(AdvancedNetworkSettings is null ? [] : new[] { AdvancedNetworkSettings });
+        .Concat(new[] { AdvancedNetworkSettings, CoreVersionsSection }.OfType<Expander>());
 
     internal Dictionary<string, bool> CaptureSectionStates() => PageSections()
         .ToDictionary(section => section.Name, section => section.IsExpanded, StringComparer.Ordinal);
@@ -137,9 +137,8 @@ public partial class MainWindow
         LoadNetworkSettings();
         LoadDesktopSettings();
         ShowCoreBuilds([]);
-        LightThemeToggle.IsChecked = clientSettings.LightTheme;
         DeveloperModeToggle.IsChecked = clientSettings.DeveloperMode;
-        ApplyTheme(clientSettings.LightTheme);
+        InitializeAppearance();
         UpdateAtStartup.IsChecked = clientSettings.CheckUpdatesAtStartup;
         UpdateInterval.SelectedIndex = Math.Max(0, Array.IndexOf(UpdateHours, clientSettings.UpdateIntervalHours));
         RestoreSectionStates(clientSettings.ExpandedSections);

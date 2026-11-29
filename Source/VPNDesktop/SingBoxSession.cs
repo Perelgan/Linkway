@@ -16,7 +16,8 @@ internal sealed class SingBoxSession(Process process, ProcessJob job, HttpClient
     public bool Exited => process.HasExited;
     public int Port => port;
     public CoreKind Kind => CoreKind.SingBox;
-    public string Version => SingBoxInstallation.Version;
+    public string Version => AlternativeCoreVersions.RuntimeVersion(CoreKind.SingBox, Path.GetDirectoryName(configPath)!)
+        ?? SingBoxInstallation.Version;
 
     public static async Task<SingBoxSession> StartAsync(HostedConfiguration config, string runtimeDirectory, CancellationToken token)
     {

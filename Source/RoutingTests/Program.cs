@@ -7,6 +7,12 @@ using System.Text.Json;
 using System.Xml.Linq;
 using VPNDesktop;
 
+if (args.Contains("--core-versions", StringComparer.Ordinal))
+{
+    await CoreVersionChecks.RunAsync(args.Contains("--live", StringComparer.Ordinal));
+    return;
+}
+
 if (args.Contains("--dns-config", StringComparer.Ordinal))
 {
     DnsConfigChecks.Run();

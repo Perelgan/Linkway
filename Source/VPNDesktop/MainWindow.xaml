@@ -16,24 +16,20 @@
       </ResourceDictionary>
     </Window.Resources>
 
-    <Grid>
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="204"/>
-            <ColumnDefinition Width="*"/>
-        </Grid.ColumnDefinitions>
-        <Border Background="{DynamicResource Sidebar}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
-            <Grid Margin="16,24,16,16">
+    <DockPanel x:Name="AppLayout" LastChildFill="True">
+        <Border x:Name="SidebarShell" DockPanel.Dock="Left" Width="204" Background="{DynamicResource Sidebar}" BorderBrush="{DynamicResource Line}" BorderThickness="0,0,1,0">
+            <Grid x:Name="SidebarLayout" Margin="16,24,16,16">
                 <Grid.RowDefinitions>
                     <RowDefinition Height="Auto"/>
                     <RowDefinition Height="*"/>
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
-                <StackPanel Orientation="Horizontal" Margin="5,2,0,30">
+                <StackPanel x:Name="BrandPanel" Orientation="Horizontal" Margin="5,2,0,30">
                     <Image Source="Assets/Linkway.png" Width="38" Height="38" AutomationProperties.Name="Linkway"/>
-                    <TextBlock Text="Linkway" FontSize="17" FontWeight="SemiBold"
+                    <TextBlock x:Name="BrandName" Text="Linkway" FontSize="17" FontWeight="SemiBold"
                                VerticalAlignment="Center" Margin="10,0,0,0"/>
                 </StackPanel>
-                <StackPanel Grid.Row="1" AutomationProperties.Name="Разделы">
+                <UniformGrid x:Name="NavigationItems" Grid.Row="1" Rows="6" Columns="1" VerticalAlignment="Top" AutomationProperties.Name="Разделы">
                     <RadioButton x:Name="ConnectionNav" GroupName="Navigation" Style="{StaticResource NavButton}"
                                  Checked="NavigationChanged" AutomationProperties.Name="Подключение">
                         <StackPanel Orientation="Horizontal">
@@ -83,8 +79,8 @@
                             <TextBlock Text="Настройки" FontWeight="SemiBold"/>
                         </StackPanel>
                     </RadioButton>
-                </StackPanel>
-                <Border Grid.Row="2" Background="{DynamicResource Field}" BorderBrush="{DynamicResource Line}"
+                </UniformGrid>
+                <Border x:Name="SidebarStatus" Grid.Row="2" Background="{DynamicResource Field}" BorderBrush="{DynamicResource Line}" ToolTip="{Binding Text, ElementName=ConnectionLabel}"
                         BorderThickness="1" CornerRadius="10" Padding="12,10">
                     <StackPanel>
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
@@ -99,7 +95,7 @@
             </Grid>
         </Border>
 
-        <Grid Grid.Column="1">
+        <Grid x:Name="MainContentGrid">
             <Grid.RowDefinitions>
                 <RowDefinition Height="*"/>
                 <RowDefinition Height="Auto"/>
@@ -722,8 +718,8 @@
                                       Header="Оформление" Tag="Тема и режим разработчика" IsExpanded="True"
                                       Expanded="PageSectionChanged" Collapsed="PageSectionChanged">
                                 <StackPanel>
-                                    <CheckBox x:Name="LightThemeToggle" Style="{StaticResource SettingToggle}" Content="Светлая тема"
-                                              Checked="ThemeChanged" Unchecked="ThemeChanged"/>
+                                    <TextBlock x:Name="ThemeSummary" Text="Тёмная тема" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                                    <Button x:Name="ThemeEditorButton" Content="Настроить тему" Click="OpenThemeEditor" HorizontalAlignment="Left"/>
                                     <CheckBox x:Name="DeveloperModeToggle" Style="{StaticResource SettingToggle}" Content="Режим разработчика"
                                               Click="DeveloperModeChanged" ToolTip="Показывает задержку маршрута и серверов." Margin="0,12,0,0"/>
                                 </StackPanel>
@@ -880,23 +876,27 @@
                                         <Button x:Name="CheckUpdatesButton" Content="Проверить обновления" Click="CheckUpdates"
                                                 Margin="8,0,0,4"/>
                                     </WrapPanel>
-                                    <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Margin="0,16,0,0" Padding="0,15,0,0">
-                                        <StackPanel>
-                                            <DockPanel Margin="0,0,0,12">
-                                                <TextBlock x:Name="CoreVersionLabel" DockPanel.Dock="Right" Foreground="{DynamicResource Accent}"
-                                                           VerticalAlignment="Center"/>
-                                                <TextBlock Style="{StaticResource SectionTitle}" Text="Ядро Mihomo" Margin="0"/>
-                                            </DockPanel>
+                                    <Expander x:Name="CoreVersionsSection" Header="Версии ядер" IsExpanded="False" Margin="0,20,0,0"
+                                              Expanded="PageSectionChanged" Collapsed="PageSectionChanged">
+                                        <StackPanel Margin="0,16,0,0">
+                                            <TextBlock Style="{StaticResource Label}" Text="Ядро"/>
+                                            <ComboBox x:Name="CoreVersionKind" SelectedIndex="0" SelectionChanged="CoreVersionKindChanged"
+                                                      AutomationProperties.Name="Ядро для выбора версии" Margin="0,0,0,12">
+                                                <ComboBoxItem Content="Mihomo"/>
+                                                <ComboBoxItem Content="sing-box"/>
+                                                <ComboBoxItem Content="Xray"/>
+                                            </ComboBox>
+                                            <TextBlock x:Name="CoreVersionLabel" Foreground="{DynamicResource Accent}" TextWrapping="Wrap" Margin="0,0,0,12"/>
                                             <ComboBox x:Name="CoreBuilds" Style="{StaticResource RoutingSelect}" DisplayMemberPath="Label"
-                                                      SelectionChanged="CoreBuildChanged" AutomationProperties.Name="Версия ядра Mihomo"/>
+                                                      SelectionChanged="CoreBuildChanged" AutomationProperties.Name="Версия выбранного ядра"/>
                                             <TextBlock x:Name="CoreUpdateStatus" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"
                                                        Margin="0,8,0,0" AutomationProperties.LiveSetting="Polite"/>
-                                            <WrapPanel Margin="0,10,0,0">
+                                            <WrapPanel Margin="0,12,0,0">
                                                 <Button x:Name="FindCoreBuildsButton" Content="Проверить версии ядра" Click="FindCoreBuilds" Margin="0,0,8,4"/>
                                                 <Button x:Name="InstallCoreBuildButton" Content="Выбрать ядро" Click="InstallCoreBuild" Margin="0,0,0,4"/>
                                             </WrapPanel>
                                         </StackPanel>
-                                    </Border>
+                                    </Expander>
                                 </StackPanel>
                             </Expander>
                         </local:SettingsColumns>
@@ -918,5 +918,5 @@
                            TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
             </Border>
         </Grid>
-    </Grid>
+    </DockPanel>
 </Window>

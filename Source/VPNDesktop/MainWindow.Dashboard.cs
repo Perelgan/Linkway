@@ -15,32 +15,10 @@ public partial class MainWindow
     private TimeSpan resumedElapsed;
     private (long Download, long Upload, double Seconds)? lastTraffic;
 
-    private void ThemeChanged(object sender, RoutedEventArgs e)
-    {
-        if (!settingsInitialized)
-            return;
-        var updated = clientSettings with { LightTheme = LightThemeToggle.IsChecked == true };
-        try
-        {
-            updated.Save();
-            clientSettings = updated;
-            ApplyTheme(updated.LightTheme);
-        }
-        catch (Exception error) when (error is System.IO.IOException or UnauthorizedAccessException)
-        {
-            Message.Text = "Не удалось сохранить оформление.";
-            settingsInitialized = false;
-            LightThemeToggle.IsChecked = clientSettings.LightTheme;
-            settingsInitialized = true;
-        }
-    }
-
     internal void ApplyTheme(bool light)
     {
-        Resources.MergedDictionaries[1] = new ResourceDictionary
-        {
-            Source = new Uri($"pack://application:,,,/VPNDesktop;component/Theme{(light ? "Light" : "Dark")}.xaml")
-        };
+        bool glass = WindowBackdrop.Apply(this, activeAppearance.Glass, light);
+        Resources.MergedDictionaries[1] = AppearancePalette.Create(light, activeAppearance, glass);
         if (session is not null)
             UpdateControls();
     }

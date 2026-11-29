@@ -13,7 +13,8 @@ internal sealed class XraySession(Process process, ProcessJob job, HttpClient me
     public bool Exited => process.HasExited;
     public int Port => port;
     public CoreKind Kind => CoreKind.Xray;
-    public string Version => XrayInstallation.Version;
+    public string Version => AlternativeCoreVersions.RuntimeVersion(CoreKind.Xray, Path.GetDirectoryName(path)!)
+        ?? XrayInstallation.Version;
 
     public static async Task<XraySession> StartAsync(HostedConfiguration config, string runtime, CancellationToken token)
     {

@@ -12,10 +12,13 @@ internal static class SingBoxInstallation
     private const string ArchiveHash = "99185d75d314a07dbba4a130c8ad986cbeb629a07927975636b341ca61f991df";
     private const string ExecutableHash = "8F30682EE198855440D2A7FE070D5D3653793B2D01BB8C85EEA88F93BBE7C8B9";
     private static string Root => Path.Combine(ProfileStore.DirectoryPath, "Cores", Variant);
-    public static string Executable => Path.Combine(Root, ExecutableName);
+    public static string Executable => Path.Combine(AlternativeCoreVersions.SelectedDirectory(CoreKind.SingBox) ?? Root, ExecutableName);
+    public static IEnumerable<string> FileNames => AlternativeCoreVersions.SnapshotFiles(CoreKind.SingBox);
 
     public static async Task InstallAsync(CancellationToken token)
     {
+        if (await AlternativeCoreVersions.EnsureSelectedAsync(CoreKind.SingBox, token))
+            return;
         if (Verified(Executable))
             return;
 
@@ -48,6 +51,9 @@ internal static class SingBoxInstallation
 
     public static bool Verified(string path)
     {
+        string directory = Path.GetDirectoryName(path)!;
+        if (File.Exists(Path.Combine(directory, AlternativeCoreVersions.MetadataName(CoreKind.SingBox))))
+            return AlternativeCoreVersions.Verified(CoreKind.SingBox, directory);
         if (!File.Exists(path) || (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
             return false;
         using var file = File.OpenRead(path);

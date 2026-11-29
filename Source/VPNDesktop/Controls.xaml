@@ -123,8 +123,8 @@
     </Style>
     <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
         <Setter Property="Foreground" Value="{DynamicResource PrimaryInk}"/>
-        <Setter Property="Background" Value="{DynamicResource Accent}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource Accent}"/>
+        <Setter Property="Background" Value="{DynamicResource PrimaryFill}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource PrimaryFill}"/>
         <Setter Property="FontWeight" Value="SemiBold"/>
     </Style>
     <Style x:Key="RowAction" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
@@ -865,7 +865,7 @@
                     <StackPanel>
                         <ToggleButton x:Name="HeaderButton" IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
                                       Content="{TemplateBinding Header}" ContentTemplate="{TemplateBinding HeaderTemplate}"
-                                      Foreground="{TemplateBinding Foreground}" Cursor="Hand">
+                                      Foreground="{TemplateBinding Foreground}" Cursor="Hand" FocusVisualStyle="{StaticResource KeyboardFocusOutline}">
                             <ToggleButton.Template>
                                 <ControlTemplate TargetType="ToggleButton">
                                     <Border x:Name="HeaderSurface" Background="{DynamicResource Field}" BorderBrush="{DynamicResource Line}"
@@ -878,8 +878,6 @@
                                         </DockPanel>
                                     </Border>
                                     <ControlTemplate.Triggers>
-                                        <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="HeaderSurface" Property="Background" Value="{DynamicResource Hover}"/></Trigger>
-                                        <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="HeaderSurface" Property="BorderBrush" Value="{DynamicResource Accent}"/></Trigger>
                                         <Trigger Property="IsChecked" Value="True">
                                             <Setter TargetName="HeaderSurface" Property="Background" Value="{DynamicResource Selected}"/>
                                             <Setter TargetName="Chevron" Property="RenderTransform"><Setter.Value><RotateTransform Angle="180"/></Setter.Value></Setter>

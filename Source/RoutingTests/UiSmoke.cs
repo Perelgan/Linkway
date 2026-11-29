@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Path = System.Windows.Shapes.Path;
@@ -70,6 +71,8 @@ internal static class UiSmoke
                 VerifyPageSections(window);
                 VerifySectionPersistence(window);
                 VerifySettingsMotion(window);
+                VerifyAppearanceEditor(window);
+                VerifyCoreVersionSection(window);
                 VerifyDnsEditors(window);
                 if (screenshotDirectory is not null)
                     CapturePages(window, screenshotDirectory);
@@ -271,6 +274,121 @@ internal static class UiSmoke
         timer.Tick += (_, _) => { timer.Stop(); frame.Continue = false; };
         timer.Start();
         System.Windows.Threading.Dispatcher.PushFrame(frame);
+    }
+
+    private static void VerifyAppearanceEditor(MainWindow window)
+    {
+        var original = new AppearanceOptions { Mode = AppearanceMode.Dark };
+        window.ApplyAppearance(original);
+        var editor = window.CreateThemeEditor();
+        string fixture = System.IO.Path.Combine(AppContext.BaseDirectory, $"appearance-{Guid.NewGuid():N}.json");
+        try
+        {
+            if (((UniformGrid)editor.FindName("ModeChoices")).Children.Count != 3 ||
+                ((UniformGrid)editor.FindName("MenuChoices")).Children.Count != 4)
+                throw new InvalidOperationException("The theme editor must offer all modes and menu positions.");
+            var hex = (TextBox)editor.FindName("AccentHex");
+            hex.Text = "#8575F5";
+            if (((SolidColorBrush)window.FindResource("PrimaryFill")).Color != (Color)ColorConverter.ConvertFromString("#8575F5"))
+                throw new InvalidOperationException("Custom accents must preview immediately.");
+            hex.Text = "#invalid";
+            if (((Button)editor.FindName("AcceptThemeButton")).IsEnabled)
+                throw new InvalidOperationException("Invalid accents must not be saved.");
+            hex.Text = "#E4A33C";
+            foreach (MenuPosition position in Enum.GetValues<MenuPosition>())
+            foreach (bool icons in new[] { false, true })
+            {
+                var options = new AppearanceOptions { Mode = AppearanceMode.Dark, Menu = position, IconsOnly = icons, Accent = hex.Text };
+                window.ApplyAppearance(options);
+                ((RadioButton)window.FindName("SettingsNav")).IsChecked = true;
+                var layout = (FrameworkElement)window.Content;
+                foreach (int width in new[] { 790, 1120 })
+                {
+                    layout.Measure(new Size(width, 765));
+                    layout.Arrange(new Rect(0, 0, width, 765));
+                    layout.UpdateLayout();
+                    var sidebar = (Border)window.FindName("SidebarShell");
+                    var main = (Grid)window.FindName("MainContentGrid");
+                    Point menuPoint = sidebar.TranslatePoint(new Point(), layout), pagePoint = main.TranslatePoint(new Point(), layout);
+                    bool correct = position switch
+                    {
+                        MenuPosition.Left => menuPoint.X < pagePoint.X,
+                        MenuPosition.Right => menuPoint.X >= pagePoint.X + main.ActualWidth - 1,
+                        MenuPosition.Top => menuPoint.Y < pagePoint.Y,
+                        _ => menuPoint.Y >= pagePoint.Y + main.ActualHeight - 1
+                    };
+                    if (!correct || main.ActualWidth < 480 || main.ActualHeight < 400)
+                        throw new InvalidOperationException($"Menu layout {position}, icons={icons}, width={width} overlaps the page.");
+                    var nav = (RadioButton)window.FindName("SettingsNav");
+                    if (((StackPanel)nav.Content).Children.OfType<TextBlock>().Single().Visibility != (icons ? Visibility.Collapsed : Visibility.Visible) || nav.ToolTip is null)
+                        throw new InvalidOperationException("Icon-only navigation lost its labels or tooltips.");
+                }
+            }
+            ((CheckBox)editor.FindName("IconsOnlyToggle")).IsChecked = true;
+            ((RadioButton)((UniformGrid)editor.FindName("MenuChoices")).Children[3]).IsChecked = true;
+            new ClientSettings(Tun: true) { Appearance = editor.Draft }.Save(fixture);
+            var saved = ClientSettings.Load(fixture);
+            if (saved.Appearance != editor.Draft || !saved.Tun || saved.Appearance is not { IconsOnly: true, Menu: MenuPosition.Bottom, Accent: "#E4A33C" })
+                throw new InvalidOperationException("Appearance preferences did not survive saving and loading.");
+            ((Button)editor.FindName("ResetThemeButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            if (editor.Draft != new AppearanceOptions())
+                throw new InvalidOperationException("Reset did not restore default theme options.");
+            Render((FrameworkElement)editor.Content);
+        }
+        finally { editor.Close(); System.IO.File.Delete(fixture); }
+        // Closing the editor without accepting restores its opening palette and menu.
+        if (((SolidColorBrush)window.FindResource("PrimaryFill")).Color != (Color)ColorConverter.ConvertFromString("#8BE3C6") ||
+            DockPanel.GetDock((UIElement)window.FindName("SidebarShell")) != Dock.Left)
+            throw new InvalidOperationException("Cancel did not roll back the theme preview.");
+
+        if (AppearanceOptions.FromSettings(new ClientSettings(LightTheme: true)).Mode != AppearanceMode.Light ||
+            AppearanceOptions.IsLight(AppearanceMode.System, false) || !AppearanceOptions.IsLight(AppearanceMode.System, true))
+            throw new InvalidOperationException("Theme migration or automatic mode is incorrect.");
+        foreach (bool light in new[] { false, true })
+        foreach (string accent in new[] { "#000000", "#FFFFFF", "#E4A33C", "#8575F5", "#78DFC0" })
+        {
+            var palette = AppearancePalette.Create(light, new AppearanceOptions { Accent = accent }, false);
+            Color ColorOf(string key) => ((SolidColorBrush)palette[key]).Color;
+            if (AppearancePalette.Contrast(ColorOf("PrimaryFill"), ColorOf("PrimaryInk")) < 4.5 ||
+                AppearancePalette.Contrast(ColorOf("Accent"), ColorOf("Selected")) < 4.5)
+                throw new InvalidOperationException($"Accent {accent} has unreadable labels in light={light}.");
+        }
+        var glassHost = new MainWindow(preview: true) { Left = -32000, Top = -32000, ShowActivated = false, ShowInTaskbar = false };
+        try
+        {
+            glassHost.Show();
+            glassHost.ApplyAppearance(new AppearanceOptions { Mode = AppearanceMode.Dark, Glass = true, PanelOpacity = 70 });
+            bool enabled = WindowBackdrop.Apply(glassHost, true, false);
+            byte alpha = ((SolidColorBrush)glassHost.FindResource("Surface")).Color.A;
+            if (enabled ? alpha >= 255 : alpha != 255)
+                throw new InvalidOperationException("System backdrop transparency or its opaque fallback is incorrect.");
+            Console.WriteLine(enabled ? "PASS native Windows acrylic backdrop" : "PASS opaque backdrop fallback");
+        }
+        finally { glassHost.Close(); window.ApplyAppearance(original); }
+    }
+
+    private static void VerifyCoreVersionSection(MainWindow window)
+    {
+        ((RadioButton)window.FindName("SettingsNav")).IsChecked = true;
+        ((Expander)window.FindName("UpdatesSection")).IsExpanded = true;
+        var section = (Expander)window.FindName("CoreVersionsSection");
+        section.IsExpanded = true;
+        if (!Equals(section.Header, "Версии ядер"))
+            throw new InvalidOperationException("Core versions must be nested under Updates.");
+        var kind = (ComboBox)window.FindName("CoreVersionKind");
+        var choices = (ComboBox)window.FindName("CoreBuilds");
+        foreach (var (index, name) in new[] { (0, "Mihomo"), (1, "sing-box"), (2, "Xray") })
+        {
+            kind.SelectedIndex = index;
+            window.ShowCurrentCoreBuilds();
+            Render((FrameworkElement)window.Content);
+            if (!((TextBlock)window.FindName("CoreVersionLabel")).Text.StartsWith(name, StringComparison.Ordinal) || choices.Items.Count == 0 || choices.SelectedItem is null)
+                throw new InvalidOperationException($"The version picker lost {name} or its default selection.");
+        }
+        kind.SelectedIndex = 0;
+        window.ShowCurrentCoreBuilds();
+        section.IsExpanded = false;
+        ((Expander)window.FindName("UpdatesSection")).IsExpanded = false;
     }
 
     private static void VerifyDnsEditors(MainWindow window)
@@ -512,7 +630,7 @@ internal static class UiSmoke
             CheckColor(input.BorderBrush, "Line");
             CheckColor((dropdownSurface ?? throw new InvalidOperationException("Dropdown template was not rendered.")).Background, "Field");
             CheckColor(dropdownSurface?.BorderBrush, "Line");
-            CheckColor(save.Background, "Accent");
+            CheckColor(save.Background, "PrimaryFill");
             CheckColor(save.Foreground, "PrimaryInk");
             CheckColor(cancel.Background, "Hover");
         }
@@ -583,10 +701,39 @@ internal static class UiSmoke
                         layout.UpdateLayout();
                         scroll.ScrollToEnd();
                         Save(layout, width, 765, $"{theme}-{width}-Updates");
+                        var cores = (Expander)window.FindName("CoreVersionsSection");
+                        cores.IsExpanded = true;
+                        foreach (var (coreIndex, coreName) in new[] { (0, "Mihomo"), (1, "sing-box"), (2, "Xray") })
+                        {
+                            ((ComboBox)window.FindName("CoreVersionKind")).SelectedIndex = coreIndex;
+                            window.ShowCurrentCoreBuilds();
+                            scroll.ScrollToVerticalOffset(scroll.VerticalOffset + cores.TranslatePoint(new Point(), scroll).Y - 24);
+                            Save(layout, width, 765, $"{theme}-{width}-CoreVersions-{coreName}");
+                        }
+                        cores.IsExpanded = false;
                     }
                 }
             }
 
+            window.ApplyAppearance(new AppearanceOptions { Mode = light ? AppearanceMode.Light : AppearanceMode.Dark });
+            var themeEditor = window.CreateThemeEditor();
+            try
+            {
+                Save((FrameworkElement)themeEditor.Content, 640, 710, $"{theme}-theme-editor");
+            }
+            finally { themeEditor.Close(); }
+            ((RadioButton)window.FindName("SettingsNav")).IsChecked = true;
+            foreach (MenuPosition position in Enum.GetValues<MenuPosition>())
+            foreach (bool icons in new[] { false, true })
+            {
+                window.ApplyAppearance(new AppearanceOptions
+                {
+                    Mode = light ? AppearanceMode.Light : AppearanceMode.Dark, Menu = position, IconsOnly = icons, Accent = "#8575F5"
+                });
+                scroll.ScrollToTop();
+                Save(layout, 1120, 765, $"{theme}-menu-{position}-{(icons ? "icons" : "labels")}");
+            }
+            window.ApplyAppearance(new AppearanceOptions { Mode = light ? AppearanceMode.Light : AppearanceMode.Dark });
             var body = new StackPanel { Margin = new Thickness(24) };
             var dialog = window.CreateRoutingDialog(null, "Оформление Linkway", body);
             try

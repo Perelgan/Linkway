@@ -16,11 +16,14 @@ internal static class XrayInstallation
         ["geosite.dat"] = "DAAAE9760AB5E687845817967257A6E9883D42AC9C09F4B774A32BD5CB39B4D7",
         ["wintun.dll"] = "E5DA8447DC2C320EDC0FC52FA01885C103DE8C118481F683643CACC3220DAFCE"
     };
-    public static string DirectoryPath => Path.Combine(ProfileStore.DirectoryPath, "Cores", "xray-" + Version);
+    public static string DirectoryPath => AlternativeCoreVersions.SelectedDirectory(CoreKind.Xray)
+        ?? Path.Combine(ProfileStore.DirectoryPath, "Cores", "xray-" + Version);
     public static string Executable => Path.Combine(DirectoryPath, ExecutableName);
-    public static IEnumerable<string> FileNames => Hashes.Keys;
+    public static IEnumerable<string> FileNames => AlternativeCoreVersions.Selected(CoreKind.Xray) is null
+        ? Hashes.Keys : AlternativeCoreVersions.SnapshotFiles(CoreKind.Xray);
 
-    public static bool Verified(string directory) => Hashes.All(pair =>
+    public static bool Verified(string directory) => File.Exists(Path.Combine(directory, AlternativeCoreVersions.MetadataName(CoreKind.Xray)))
+        ? AlternativeCoreVersions.Verified(CoreKind.Xray, directory) : Hashes.All(pair =>
     {
         string path = Path.Combine(directory, pair.Key);
         if (!File.Exists(path) || (File.GetAttributes(path) & FileAttributes.ReparsePoint) != 0)
@@ -31,6 +34,8 @@ internal static class XrayInstallation
 
     public static async Task InstallAsync(CancellationToken token)
     {
+        if (await AlternativeCoreVersions.EnsureSelectedAsync(CoreKind.Xray, token))
+            return;
         if (Verified(DirectoryPath))
             return;
         Directory.CreateDirectory(Path.GetDirectoryName(DirectoryPath)!);

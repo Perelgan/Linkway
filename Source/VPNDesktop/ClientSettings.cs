@@ -19,6 +19,7 @@ internal sealed record ClientSettings(bool Tun = false, bool DirectLan = false, 
     public bool CheckUpdatesAtStartup { get; init; }
     public int UpdateIntervalHours { get; init; }
     public Dictionary<string, bool>? ExpandedSections { get; init; }
+    public AppearanceOptions? Appearance { get; init; }
 
 
     public static ClientSettings Load() => Load(PathName);
