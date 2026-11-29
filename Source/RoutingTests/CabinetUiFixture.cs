@@ -43,6 +43,15 @@ internal static class CabinetUiFixture
             Require(plans.Items.Count == 3 && plans.SelectedItem is CabinetApi.Plan { Id: 101 }, "All subscriptions must be visible, and the saved subscription selected.");
             Require(Get<Button>(window, "CabinetUsePlanButton").IsEnabled && Get<Button>(window, "CabinetPurchaseButton").IsEnabled,
                 "Active subscriptions and available catalog items must be actionable.");
+            Require(Get<Button>(window, "CabinetAddTariffButton").IsEnabled
+                && window.FindName("CabinetSwitchButton") is null
+                && !Get<CheckBox>(window, "CabinetAutopayToggle").IsChecked!.Value,
+                "Adding a tariff uses the plus button; autopay is a direct switch.");
+            var selectedPlan = (CabinetApi.Plan)plans.SelectedItem;
+            window.ShowCabinetPlans(new(plans.Items.Cast<CabinetApi.Plan>().Select(p =>
+                p.Id == selectedPlan.Id ? p with { AutopayEnabled = true } : p).ToArray()));
+            Require(Get<CheckBox>(window, "CabinetAutopayToggle").IsChecked == true,
+                "The autopay switch reflects the server's enabled state.");
             plans.SelectedIndex = 1;
             Require(!Get<Button>(window, "CabinetUsePlanButton").IsEnabled && Get<Button>(window, "CabinetRenewButton").IsEnabled,
                 "An expired subscription can be renewed but cannot be selected for VPN.");

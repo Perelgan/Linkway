@@ -126,8 +126,8 @@ internal sealed partial class CabinetApi
         {
             period_days = days, subscription_id = plan.Id, operation_id = operationId, expected_end_date = plan.EndDate
         }, token, ct);
-    public Task<MutationResult> SetAutopayAsync(long planId, bool enabled, int daysBefore, string token, CancellationToken ct) =>
-        WriteAsync(HttpMethod.Patch, ForPlan("subscription/autopay", planId), new { enabled, days_before = daysBefore }, token, ct);
+    public Task<MutationResult> SetAutopayAsync(long planId, bool enabled, string token, CancellationToken ct) =>
+        WriteAsync(HttpMethod.Patch, ForPlan("subscription/autopay", planId), new { enabled }, token, ct);
     public Task<MutationResult> SetPausedAsync(long planId, bool paused, string token, CancellationToken ct) =>
         WriteAsync(HttpMethod.Post, ForPlan("subscription/pause", planId) + "&paused=" + (paused ? "true" : "false"), null, token, ct);
     public Task<SwitchPreview> PreviewSwitchAsync(long planId, long tariffId, string token, CancellationToken ct) =>

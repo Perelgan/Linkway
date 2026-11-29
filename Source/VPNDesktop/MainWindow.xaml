@@ -341,12 +341,17 @@
                             <Expander x:Name="AccountSubscriptionsSection" Style="{StaticResource SettingsSection}" Header="Подписки аккаунта"
                                 Tag="Тарифы и подключение" IsExpanded="True" Expanded="PageSectionChanged" Collapsed="PageSectionChanged">
                                 <StackPanel>
-                                    <WrapPanel Margin="0,0,0,6">
-                                        <Button x:Name="SyncCabinetButton" Content="Обновить подписки"
-                                            Click="RefreshCabinet" Margin="0,0,6,6" IsEnabled="False"/>
-                                        <Button x:Name="CabinetUsePlanButton" Content="Выбрать тариф" Click="UseCabinetPlan" Margin="0,0,0,6"
-                                            ToolTip="Использовать выделенную подписку для подключения" AutomationProperties.Name="Выбрать тариф для подключения"/>
-                                    </WrapPanel>
+                                    <DockPanel LastChildFill="True" Margin="0,0,0,6">
+                                        <Button x:Name="CabinetAddTariffButton" DockPanel.Dock="Right" Content="+" FontSize="22"
+                                            Style="{StaticResource RouteAction}" Click="OpenCabinetTariffCatalog" Margin="8,0,0,6" VerticalAlignment="Top"
+                                            ToolTip="Подключить новый тариф" AutomationProperties.Name="Подключить новый тариф"/>
+                                        <WrapPanel>
+                                            <Button x:Name="SyncCabinetButton" Content="Обновить подписки"
+                                                Click="RefreshCabinet" Margin="0,0,6,6" IsEnabled="False"/>
+                                            <Button x:Name="CabinetUsePlanButton" Content="Выбрать тариф" Click="UseCabinetPlan" Margin="0,0,0,6"
+                                                ToolTip="Использовать выделенную подписку для подключения" AutomationProperties.Name="Выбрать тариф для подключения"/>
+                                        </WrapPanel>
+                                    </DockPanel>
                                     <TextBlock x:Name="CabinetConnectionChoice" TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,0,0,12"/>
                                     <TextBlock x:Name="CabinetSubscriptionsNote" Text="Войдите в аккаунт, чтобы загрузить свои подписки."
                                         TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,0,0,12"/>
@@ -364,9 +369,10 @@
                                     </ListBox>
                                     <WrapPanel Margin="0,12,0,0">
                                         <Button x:Name="CabinetRenewButton" Content="Продлить…" Click="RenewCabinetPlan" Margin="0,0,6,6"/>
-                                        <Button x:Name="CabinetAutopayButton" Content="Автопродление…" Click="ChangeCabinetAutopay" Margin="0,0,6,6"/>
+                                        <CheckBox x:Name="CabinetAutopayToggle" Content="Автопродление" Style="{StaticResource SettingToggle}"
+                                            Click="ToggleCabinetAutopay" Margin="0,0,6,6" VerticalAlignment="Center"
+                                            AutomationProperties.Name="Автопродление выбранного тарифа"/>
                                         <Button x:Name="CabinetPauseButton" Content="Приостановить" Click="PauseCabinetPlan" Margin="0,0,6,6"/>
-                                        <Button x:Name="CabinetSwitchButton" Content="Сменить тариф…" Click="SwitchCabinetTariff" Margin="0,0,6,6"/>
                                     </WrapPanel>
                                 </StackPanel>
                             </Expander>
@@ -418,7 +424,7 @@
                                     </Expander>
                                 </StackPanel>
                             </Expander>
-                            <Expander x:Name="AccountTariffsSection" Style="{StaticResource SettingsSection}" Header="Купить тариф"
+                            <Expander x:Name="AccountTariffsSection" Style="{StaticResource SettingsSection}" Header="Подключить тариф"
                                 Tag="Покупка с баланса" IsExpanded="True" Expanded="PageSectionChanged" Collapsed="PageSectionChanged">
                                 <StackPanel>
                                     <Button x:Name="CabinetCatalogRefresh" Content="Обновить тарифы" Click="RefreshCabinetCatalog" HorizontalAlignment="Left" Margin="0,0,0,12"/>

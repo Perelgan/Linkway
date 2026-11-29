@@ -91,9 +91,15 @@ internal static class CabinetChecks
                 && body.RootElement.GetProperty("operation_id").GetGuid() == operation
                 && body.RootElement.GetProperty("expected_end_date").GetDateTimeOffset() == plan.EndDate,
                 "Renewal sends the selected ID, expected expiry and operation ID.");
-        await api.SetAutopayAsync(101, true, 3, token, ct);
+        await api.SetAutopayAsync(101, true, token, ct);
         Require(handler.LastMethod == HttpMethod.Patch && handler.LastPath.EndsWith("autopay?subscription_id=101") && handler.LastCsrf,
             "Autopay PATCH has CSRF protection and the subscription ID in the query.");
+        using (var body = JsonDocument.Parse(handler.LastBody!))
+            Require(body.RootElement.GetProperty("enabled").GetBoolean() && body.RootElement.EnumerateObject().Count() == 1,
+                "Enabling autopay sends only the desired state without changing other settings.");
+        await api.SetAutopayAsync(101, false, token, ct);
+        using (var body = JsonDocument.Parse(handler.LastBody!))
+            Require(!body.RootElement.GetProperty("enabled").GetBoolean(), "The same switch can disable autopay.");
         await api.SetPausedAsync(303, false, token, ct);
         Require(handler.LastPath.EndsWith("pause?subscription_id=303&paused=false"), "Daily resume names its target state and subscription.");
         var change = await api.PreviewSwitchAsync(101, 8, token, ct);

@@ -12,7 +12,8 @@ namespace VPNDesktop;
 public partial class MainWindow
 {
     private CabinetApi.Plan[] cabinetPlans = [];
-    private bool cabinetMultiTariff, cabinetCommerceLoaded;
+    private bool cabinetCommerceLoaded;
+    private bool? pendingCabinetAutopay;
     private long? cabinetBalance;
     private DateTimeOffset nextCabinetPaymentRefresh;
     private CabinetApi.Plan? CabinetSelectedPlan => CabinetPlansList?.SelectedItem as CabinetApi.Plan;
@@ -63,12 +64,12 @@ public partial class MainWindow
         CabinetPlansList.IsEnabled = idle && signedIn;
         CabinetUsePlanButton.IsEnabled = idle && signedIn && profilesReadable && !backgroundUnavailable && plan?.CanConnect == true;
         CabinetRenewButton.IsEnabled = writable && plan is { IsDaily: false, RequiresTariffSelection: false };
-        CabinetAutopayButton.IsEnabled = writable && plan is { IsDaily: false, IsTrial: false, RequiresTariffSelection: false };
-        CabinetAutopayButton.Content = plan?.AutopayEnabled == true ? "Автопродление включено…" : "Автопродление…";
+        CabinetAutopayToggle.IsEnabled = writable && plan is { IsDaily: false, IsTrial: false, RequiresTariffSelection: false };
+        CabinetAutopayToggle.IsChecked = pendingCabinetAutopay ?? plan?.AutopayEnabled == true;
         CabinetPauseButton.Visibility = plan?.IsDaily == true ? Visibility.Visible : Visibility.Collapsed;
         CabinetPauseButton.IsEnabled = writable && plan?.IsDaily == true;
         CabinetPauseButton.Content = plan?.IsDailyPaused == true ? "Возобновить…" : "Приостановить…";
-        CabinetSwitchButton.IsEnabled = writable && plan is not null;
+        CabinetAddTariffButton.IsEnabled = idle && signedIn;
         CabinetPurchaseForm.IsEnabled = writable;
         CabinetClassicPurchaseButton.IsEnabled = writable;
         CabinetPurchaseButton.IsEnabled = writable && CabinetTariffBox.SelectedItem is CabinetApi.Tariff { IsAvailable: true, IsPurchased: false };
@@ -92,7 +93,6 @@ public partial class MainWindow
     {
         long? selected = CabinetSelectedPlan?.Id ?? cabinetSession?.SelectedPlanId;
         cabinetPlans = list.Subscriptions.Where(p => p.Id > 0).DistinctBy(p => p.Id).ToArray();
-        cabinetMultiTariff = list.MultiTariffEnabled;
         CabinetPlansList.ItemsSource = cabinetPlans;
         CabinetPlansList.SelectedItem = cabinetPlans.FirstOrDefault(p => p.Id == selected) ?? cabinetPlans.FirstOrDefault();
         CabinetSubscriptionsNote.Text = cabinetPlans.Length == 0 ? "В аккаунте пока нет подписок. Выберите тариф в каталоге."
@@ -466,30 +466,36 @@ public partial class MainWindow
         await AfterCabinetMutationAsync("Подписка продлена.");
     });
 
-    private async void ChangeCabinetAutopay(object sender, RoutedEventArgs e) => await RunCabinetAsync(async () =>
+    private async void ToggleCabinetAutopay(object sender, RoutedEventArgs e)
     {
-        if (CabinetSelectedPlan is not { } plan)
-            return;
-        plan = await CabinetReadAsync(token => cabinetApi.GetPlanAsync(plan.Id, token, lifetime.Token));
-        bool enabled = !plan.AutopayEnabled;
-        var editor = NewEditor(this, "Автопродление с баланса");
-        editor.Body.Children.Add(new TextBlock { Text = $"{plan.Title}\n\n" + (enabled
-            ? "Кабинет будет автоматически продлевать подписку за средства кошелька. Это может заменить настроенную в кабинете автооплату через банк."
-            : "Отключить автоматическое продление за средства кошелька?"), TextWrapping = TextWrapping.Wrap });
-        var before = TextField(editor, "За сколько дней до окончания (1–30)", Math.Clamp(plan.AutopayDaysBefore, 1, 30).ToString());
-        before.IsEnabled = enabled;
-        var result = Finish(editor, enabled ? "Включить" : "Отключить", () =>
+        if (busy || closing || CabinetSelectedPlan is not { } selected)
         {
-            if (!int.TryParse(before.Text, out int days) || days is < 1 or > 30)
-                throw new IOException("Укажите от 1 до 30 дней.");
-            return new Choice<int>(days, "");
-        });
-        if (result is null)
+            UpdateCabinetCommerceControls(!busy && !closing, cabinetSession is not null);
             return;
-        await CabinetMutationAsync($"Автопродление «{plan.Title}»", token =>
-            cabinetApi.SetAutopayAsync(plan.Id, enabled, result.Value, token, lifetime.Token));
-        await AfterCabinetMutationAsync(enabled ? "Автопродление с баланса включено." : "Автопродление с баланса отключено.");
-    });
+        }
+        bool enabled = CabinetAutopayToggle.IsChecked == true;
+        pendingCabinetAutopay = enabled;
+        try
+        {
+            await RunCabinetAsync(async () =>
+            {
+                var plan = await CabinetReadAsync(token => cabinetApi.GetPlanAsync(selected.Id, token, lifetime.Token));
+                if (plan is not { IsDaily: false, IsTrial: false, RequiresTariffSelection: false })
+                    throw new IOException("Для этого тарифа кабинет не предоставляет автопродление.");
+                if (plan.AutopayEnabled != enabled)
+                    await CabinetMutationAsync($"Автопродление «{plan.Title}»", token =>
+                        cabinetApi.SetAutopayAsync(plan.Id, enabled, token, lifetime.Token));
+                cabinetPlans = cabinetPlans.Select(p => p.Id == plan.Id ? p with { AutopayEnabled = enabled } : p).ToArray();
+                ShowCabinetPlans(new(cabinetPlans));
+                SetCabinetStatus(enabled ? "Автопродление включено." : "Автопродление выключено.");
+            });
+        }
+        finally
+        {
+            pendingCabinetAutopay = null;
+            UpdateCabinetCommerceControls(!busy && !closing, cabinetSession is not null);
+        }
+    }
 
     private async void PauseCabinetPlan(object sender, RoutedEventArgs e) => await RunCabinetAsync(async () =>
     {
@@ -507,27 +513,18 @@ public partial class MainWindow
         await AfterCabinetMutationAsync(plan.IsDailyPaused ? "Подписка возобновлена." : "Подписка приостановлена.");
     });
 
-    private async void SwitchCabinetTariff(object sender, RoutedEventArgs e) => await RunCabinetAsync(async () =>
+    private async void OpenCabinetTariffCatalog(object sender, RoutedEventArgs e) => await RunCabinetAsync(async () =>
     {
-        if (CabinetSelectedPlan is not { } plan)
+        if (cabinetSession is null)
             return;
-        var options = await CabinetReadAsync(token => cabinetApi.GetPurchaseOptionsAsync(plan.Id, token, lifetime.Token));
-        var tariffs = options.Tariffs?.Where(t => t.Id != plan.TariffId && t.IsAvailable && (!cabinetMultiTariff || !t.IsPurchased)).ToArray() ?? [];
-        if (tariffs.Length == 0)
-            throw new IOException("Кабинет не предлагает другие тарифы для этой подписки.");
-        var editor = NewEditor(this, "Смена тарифа");
-        editor.Body.Children.Add(new TextBlock { Text = plan.Title, TextWrapping = TextWrapping.Wrap });
-        var field = SelectField(editor, "Новый тариф", tariffs.Select(t => new Choice<CabinetApi.Tariff>(t, t.Name)), tariffs[0]);
-        var selected = Finish(editor, "Рассчитать стоимость", () => Read<CabinetApi.Tariff>(field));
-        if (selected is null)
-            return;
-        var preview = await CabinetReadAsync(token => cabinetApi.PreviewSwitchAsync(plan.Id, selected.Id, token, lifetime.Token));
-        if (!preview.CanSwitch || !preview.HasEnoughBalance || preview.UpgradeCostKopeks is null or < 0 || preview.NewTariffId != selected.Id)
-            throw new IOException("Кабинет не разрешил смену тарифа. Проверьте баланс и состояние подписки.");
-        if (!ConfirmCabinetAction("Подтвердить смену тарифа", $"{plan.Title}\nНовый тариф: {preview.NewTariffName ?? selected.Name}\nС баланса: {CabinetApi.Money(preview.UpgradeCostKopeks.Value)}", "Сменить тариф"))
-            return;
-        await CabinetMutationAsync($"Смена тарифа подписки №{plan.Id}", token => cabinetApi.SwitchTariffAsync(plan.Id, selected.Id, token, lifetime.Token));
-        await AfterCabinetMutationAsync("Тариф подписки изменён.");
+        AccountTariffsSection.IsExpanded = true;
+        await LoadCabinetCatalogAsync();
+        AccountTariffsSection.UpdateLayout();
+        PageScroll.ScrollToVerticalOffset(PageScroll.VerticalOffset + AccountTariffsSection.TranslatePoint(new Point(), PageScroll).Y - 16);
+        if (CabinetClassicPurchaseButton.Visibility == Visibility.Visible)
+            CabinetClassicPurchaseButton.Focus();
+        else
+            CabinetTariffBox.Focus();
     });
 
     private async void ReviewCabinetOperation(object sender, RoutedEventArgs e) => await RunCabinetAsync(async () =>
