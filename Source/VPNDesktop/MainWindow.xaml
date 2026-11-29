@@ -747,6 +747,9 @@
                                         CornerRadius="{StaticResource ControlRadius}" Padding="16" Margin="0,0,0,16">
                                     <StackPanel x:Name="DnsComposer">
                                         <TextBlock Text="Добавить DNS-сервер" FontWeight="SemiBold" Margin="0,0,0,16"/>
+                                        <TextBlock Style="{StaticResource Label}" Text="Предлагаемые DNS-серверы"/>
+                                        <ComboBox x:Name="DnsPresetBox" DisplayMemberPath="Label" SelectionChanged="DnsPresetChanged" Margin="0,0,0,12"
+                                                  AutomationProperties.Name="Предлагаемые DNS-серверы"/>
                                         <TextBlock Style="{StaticResource Label}" Text="Протокол"/>
                                         <ComboBox x:Name="DnsProtocolBox" SelectionChanged="DnsProtocolChanged" Margin="0,0,0,12"
                                                   AutomationProperties.Name="Протокол DNS">

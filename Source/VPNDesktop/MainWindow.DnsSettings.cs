@@ -6,10 +6,39 @@ namespace VPNDesktop;
 
 public partial class MainWindow
 {
+    private bool selectingDnsPreset;
+
+    private void InitializeDnsPresets()
+    {
+        DnsPresetBox.ItemsSource = DnsPresets.All;
+        DnsPresetBox.SelectedIndex = 0;
+    }
+
+    private void DnsPresetChanged(object sender, SelectionChangedEventArgs e)
+    {
+        if (DnsPresetBox.SelectedItem is not DnsPreset { Protocol.Length: > 0 } preset) return;
+        selectingDnsPreset = true;
+        try
+        {
+            DnsProtocolBox.SelectedItem = DnsProtocolBox.Items.OfType<ComboBoxItem>().First(item => (string)item.Tag == preset.Protocol);
+            DnsAddressBox.Text = preset.Address;
+            DnsPortBox.Text = preset.Port.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            DnsPathBox.Text = preset.Path.Length == 0 ? "/dns-query" : preset.Path;
+            ClearDnsComposerStatus();
+        }
+        finally { selectingDnsPreset = false; }
+    }
+
+    private void UseCustomDnsPreset()
+    {
+        if (!selectingDnsPreset && DnsPresetBox is { SelectedIndex: > 0 }) DnsPresetBox.SelectedIndex = 0;
+    }
+
     private string DnsProtocol => (DnsProtocolBox.SelectedItem as ComboBoxItem)?.Tag as string ?? "https";
 
     private void DnsProtocolChanged(object sender, SelectionChangedEventArgs e)
     {
+        UseCustomDnsPreset();
         ClearDnsComposerStatus();
         if (DnsPortBox is null || DnsPathPanel is null) return;
         DnsPortBox.Text = DnsEndpoint.DefaultPort(DnsProtocol).ToString(System.Globalization.CultureInfo.InvariantCulture);
@@ -23,7 +52,11 @@ public partial class MainWindow
             DnsDomainPanel.Visibility = DnsScopeBox.SelectedIndex == 1 ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void DnsInputChanged(object sender, TextChangedEventArgs e) => ClearDnsComposerStatus();
+    private void DnsInputChanged(object sender, TextChangedEventArgs e)
+    {
+        UseCustomDnsPreset();
+        ClearDnsComposerStatus();
+    }
 
     private void ClearDnsComposerStatus()
     {

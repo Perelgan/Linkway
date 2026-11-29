@@ -33,6 +33,7 @@ public partial class MainWindow : Window
     {
         this.windowsStartup = windowsStartup;
         InitializeComponent();
+        InitializeDnsPresets();
         ConnectionNav.IsChecked = true;
         if (preview)
             return;

@@ -123,6 +123,20 @@ internal static class UiSmoke
             var add = (Button)window.FindName("AddDnsButton");
             dns.Text = "9.9.9.9";
             domains.Text = "existing.test=tls://1.0.0.1";
+            var presets = (ComboBox)window.FindName("DnsPresetBox");
+            foreach (string primary in new[] { "1.1.1.1", "8.8.8.8", "77.88.8.8" })
+            {
+                presets.SelectedItem = presets.Items.OfType<DnsPreset>().Single(item => item.Address == primary && item.Protocol == "udp");
+                if (address.Text != primary || port.Text != "53" ||
+                    ((ComboBoxItem)protocols.SelectedItem).Tag.ToString() != "udp" || dns.Text != "9.9.9.9" || domains.Text != "existing.test=tls://1.0.0.1")
+                    throw new InvalidOperationException("A proposed DNS should populate the form without changing saved resolver lists.");
+            }
+            presets.SelectedItem = presets.Items.OfType<DnsPreset>().Single(item => item.Protocol == "https" && item.Address == "dns.google");
+            if (port.Text != "443" || ((TextBox)window.FindName("DnsPathBox")).Text != "/dns-query")
+                throw new InvalidOperationException("The DoH preset did not populate its port and path.");
+            address.Text = "custom.example";
+            if (presets.SelectedIndex != 0)
+                throw new InvalidOperationException("Editing an endpoint must switch the preset selector to custom.");
             protocols.SelectedIndex = 1;
             if (port.Text != "853" || path.Visibility != Visibility.Collapsed)
                 throw new InvalidOperationException("DoT selection did not update the port and path controls.");
