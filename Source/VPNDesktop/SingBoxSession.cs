@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Net.Http.Json;
 using System.Net.Sockets;
 using System.Security.Cryptography;
 using System.Text.Json;
@@ -10,6 +11,8 @@ namespace VPNDesktop;
 
 internal sealed class SingBoxSession(Process process, ProcessJob job, HttpClient api, string configPath, int port) : IAsyncDisposable
 {
+    private readonly CancellationTokenSource groupLifetime = new();
+    private Task? groupMonitor;
     public bool Exited => process.HasExited;
     public int Port => port;
 
@@ -20,7 +23,10 @@ internal sealed class SingBoxSession(Process process, ProcessJob job, HttpClient
             throw new IOException("Фоновый процесс не нашёл проверенное ядро sing-box.");
         var (port, controller) = Mihomo.GetPorts();
         string secret = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
-        string payload = SingBoxConfig.Build(config, port, controller, secret);
+        var plan = UnifiedRoutingPlan.Build(port, controller, secret, config.Source.Restore(), config.Node,
+            config.Sources.Select(source => source.Restore()), config.Routing, config.BypassLan, config.Network);
+        var sets = await UnifiedRuleSets.LoadAsync(plan, token);
+        string payload = SingBoxConfig.Build(config, port, controller, secret, sets);
         string path = Path.Combine(runtimeDirectory, "sing-box-" + Guid.NewGuid().ToString("N") + ".json");
         var job = new ProcessJob();
         Process? process = null;
@@ -62,11 +68,15 @@ internal sealed class SingBoxSession(Process process, ProcessJob job, HttpClient
                             if (System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces().Any(adapter =>
                                 adapter.Name == RoutingConfig.TunDevice &&
                                 adapter.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up))
+                            {
+                                session.StartGroupMonitor(plan);
                                 return session;
+                            }
                             await Task.Delay(200, deadline.Token);
                         }
                         throw new IOException("Windows не подтвердила адаптер sing-box TUN.");
                     }
+                    session.StartGroupMonitor(plan);
                     return session;
                 }
                 catch (Exception error) when (error is HttpRequestException or SocketException)
@@ -88,6 +98,46 @@ internal sealed class SingBoxSession(Process process, ProcessJob job, HttpClient
             finally { File.Delete(path); }
             throw;
         }
+    }
+
+    private void StartGroupMonitor(UnifiedRoutingPlan plan)
+    {
+        var groups = plan.Groups.Where(group => group.Strategy == "fallback").ToArray();
+        if (groups.Length > 0 && groupMonitor is null)
+            groupMonitor = MonitorGroupsAsync(groups, groupLifetime.Token);
+    }
+
+    private async Task MonitorGroupsAsync(UnifiedRoutingGroup[] groups, CancellationToken token)
+    {
+        var next = new Dictionary<string, DateTimeOffset>();
+        try
+        {
+            while (!token.IsCancellationRequested)
+            {
+                foreach (var group in groups)
+                {
+                    if (next.GetValueOrDefault(group.Tag) > DateTimeOffset.UtcNow)
+                        continue;
+                    next[group.Tag] = DateTimeOffset.UtcNow.AddSeconds(Math.Max(10, group.Interval));
+                    string url = Uri.EscapeDataString(group.TestUrl ?? "https://www.gstatic.com/generate_204");
+                    foreach (string member in group.Members)
+                    {
+                        try
+                        {
+                            using var result = await GetAsync($"proxies/{Uri.EscapeDataString(member)}/delay?url={url}&timeout=3000", token);
+                            if (!result.RootElement.TryGetProperty("delay", out var delay) || delay.GetInt32() <= 0)
+                                continue;
+                            using var response = await api.PutAsJsonAsync("proxies/" + Uri.EscapeDataString(group.Tag), new { name = member }, token);
+                            response.EnsureSuccessStatusCode();
+                            break;
+                        }
+                        catch (Exception error) when (error is HttpRequestException or JsonException or InvalidOperationException or OperationCanceledException && !token.IsCancellationRequested) { }
+                    }
+                }
+                await Task.Delay(1000, token);
+            }
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
     }
 
     public async Task<(long Download, long Upload, ActiveConnection[] Connections)> GetTrafficAsync(CancellationToken token)
@@ -116,9 +166,19 @@ internal sealed class SingBoxSession(Process process, ProcessJob job, HttpClient
 
     public async ValueTask DisposeAsync()
     {
-        api.Dispose();
-        job.Dispose();
-        try { await Mihomo.StopAsync(process); }
-        finally { File.Delete(configPath); }
+        groupLifetime.Cancel();
+        try
+        {
+            if (groupMonitor is not null)
+                await groupMonitor;
+        }
+        finally
+        {
+            groupLifetime.Dispose();
+            api.Dispose();
+            job.Dispose();
+            try { await Mihomo.StopAsync(process); }
+            finally { File.Delete(configPath); }
+        }
     }
 }

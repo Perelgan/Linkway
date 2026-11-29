@@ -21,6 +21,7 @@ internal sealed partial class RoutingConfig
     public Dictionary<string, Uri> RemoteRuleFiles { get; } = [];
     public Dictionary<string, string> ExpectedRuleProviders { get; } = [];
     public Dictionary<string, string> ExpectedNodes { get; } = [];
+    public Dictionary<string, (Profile Source, string Node)> ResolvedServers { get; } = [];
     public Dictionary<string, string[]> ExpectedGroups { get; } = [];
     public HashSet<string> HiddenGroups { get; } = [];
     public Dictionary<string, string> GroupLabels { get; } = new()
@@ -327,6 +328,7 @@ internal sealed partial class RoutingConfig
             alias ??= $"VPNDesktop-Server-{serverGroups.Count}";
             serverGroups.Add(server, alias);
             config.ExpectedNodes.Add(alias, server.Name);
+            config.ResolvedServers.Add(alias, (source, server.Name));
             groups.Add(new Dictionary<string, object>
             {
                 ["name"] = alias,

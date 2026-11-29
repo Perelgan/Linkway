@@ -44,7 +44,7 @@ public partial class MainWindow
     private void UpdateRoutingControls(bool idle)
     {
         RoutingModeNote.Text = (session?.Core ?? SelectedCore) == CoreKind.SingBox
-            ? "sing-box использует правила этого профиля. Правила подписки Clash доступны с Mihomo."
+            ? "Правила подписки и профиля преобразуются в формат sing-box. После изменения переподключите VPN."
             : TunMode.IsChecked == true
             ? "TUN перехватывает TCP, UDP и обычный DNS. Для правил приложений Mihomo определяет процесс по соединению."
             : "PROXY обрабатывает запросы приложений, использующих прокси. Для UDP и приложений без поддержки прокси используйте TUN.";
@@ -57,7 +57,7 @@ public partial class MainWindow
         RoutingDeleteProfile.IsEnabled = routing.Profiles.Length > 1 && RoutingDraft?.Id != routing.Active?.Id;
         var draft = RoutingDraft;
         bool canEdit = idle && routingReadable && draft is not null;
-        RoutingSubscriptionToggle.IsEnabled = canEdit && (session?.Core ?? SelectedCore) == CoreKind.Mihomo;
+        RoutingSubscriptionToggle.IsEnabled = canEdit;
         RoutingSubscriptionToggle.IsChecked = draft?.UseSubscriptionRules == true;
         RoutingAddRule.IsEnabled = RoutingEditDefault.IsEnabled = canEdit;
         UpdateSubscriptionGroupControls(canEdit);

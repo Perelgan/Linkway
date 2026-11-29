@@ -175,6 +175,17 @@ internal sealed partial class SubscriptionRouting
         return endpoints;
     }
 
+    internal static string[] ReadRulePayload(string content)
+    {
+        var yaml = new YamlStream();
+        using var reader = new StringReader(content);
+        yaml.Load(new LimitedParser(new Parser(reader)));
+        if (yaml.Documents.Count != 1 || yaml.Documents[0].RootNode is not YamlMappingNode root ||
+            Child(root, "payload") is not YamlSequenceNode payload)
+            throw new IOException("В YAML-наборе ожидается список payload.");
+        return payload.Children.Select(Scalar).Where(value => value.Length > 0).ToArray();
+    }
+
     internal static IEnumerable<YamlMappingNode> ReadProxyMappings(string content)
     {
         if (!content.Contains("proxies", StringComparison.Ordinal))

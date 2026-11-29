@@ -24,7 +24,7 @@ internal sealed partial class Mihomo
         bool bypassLan, Func<Task> save, CancellationToken cancellationToken, NetworkOptions? network)
     {
         var previous = currentConfig;
-        var candidate = RoutingConfig.Build(Port, controller, secret, source, node, sources, profile, bypassLan, network);
+        var candidate = UnifiedRoutingPlan.Build(Port, controller, secret, source, node, sources, profile, bypassLan, network).Mihomo;
         try
         {
             await WriteProvidersAsync(directory, candidate, cancellationToken);
@@ -34,7 +34,7 @@ internal sealed partial class Mihomo
                 // The core can accept a config while logging a rule-provider load failure.
                 // Verify the same files in an isolated core before changing live routes.
                 await using var checkedConfig = await StartAsync((port, controller, secret) =>
-                    RoutingConfig.Build(port, controller, secret, source, node, sources, profile, bypassLan, network),
+                    UnifiedRoutingPlan.Build(port, controller, secret, source, node, sources, profile, bypassLan, network).Mihomo,
                     cancellationToken, Path.GetDirectoryName(directory), directory, ExecutablePath);
             }
             try

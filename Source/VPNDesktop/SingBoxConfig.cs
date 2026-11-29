@@ -9,55 +9,22 @@ namespace VPNDesktop;
 
 internal static class SingBoxConfig
 {
-    internal const string Main = "VPN";
+    internal const string Main = RoutingConfig.Main;
     internal const string Direct = "DIRECT";
 
-    public static string Build(HostedConfiguration config, int port, int controller, string secret)
+    public static string Build(HostedConfiguration config, int port, int controller, string secret,
+        IReadOnlyDictionary<string, string[]>? loadedRuleSets = null)
     {
 
-        if (config.Network is { RuleSets.Length: > 0 })
-            throw new IOException("Пользовательские наборы правил требуют Mihomo. Очистите их перед использованием sing-box.");
-
-        var server = new RouteServer(RouteServer.SourceKey(config.Source.Restore()), config.Node);
-        var proxy = ReadOutbound(config.Source.Profile.Content, config.Node);
-        var rules = new List<object>();
-        if (config.Tun)
-            rules.Add(new { protocol = "dns", action = "hijack-dns" });
+        var plan = UnifiedRoutingPlan.Build(port, controller, secret, config.Source.Restore(), config.Node,
+            config.Sources.Select(source => source.Restore()), config.Routing, config.BypassLan, config.Network);
         var inbounds = new List<object> { new { type = "mixed", listen = "127.0.0.1", listen_port = port } };
         if (config.Tun)
             inbounds.Add(new { type = "tun", interface_name = RoutingConfig.TunDevice,
                 address = new[] { "172.19.0.1/30", "fdfe:dcba:9876::1/126" },
                 auto_route = true, strict_route = true, stack = "mixed", dns_mode = "hijack" });
-        proxy["domain_resolver"] = "bootstrap";
-        if (config.BypassLan)
-            rules.Add(new { ip_is_private = true, outbound = Direct });
-
-        string final = Main;
-        if (config.Routing is { } profile)
-        {
-            foreach (var rule in profile.Rules.Where(rule => rule.Enabled))
-            {
-                var match = rule.Match switch
-                {
-                    RouteMatch.Application => new Dictionary<string, object> { ["process_path"] = new[] { rule.Value } },
-                    RouteMatch.Domain => new() { ["domain"] = new[] { rule.Value } },
-                    RouteMatch.DomainSuffix => new() { ["domain_suffix"] = new[] { rule.Value } },
-                    RouteMatch.Address or RouteMatch.Subnet => new() { ["ip_cidr"] = new[] { rule.Value } },
-                    RouteMatch.Port when int.TryParse(rule.Value, out int number) => new() { ["port"] = new[] { number } },
-                    RouteMatch.Port => new() { ["port_range"] = new[] { rule.Value.Replace('-', ':') } },
-                    _ => throw new IOException("Выбранный профиль содержит условие GeoIP или GeoSite, для которого нужен Mihomo.")
-                };
-                if (rule.Protocol != RouteProtocol.Any)
-                    match["network"] = new[] { rule.Protocol == RouteProtocol.Tcp ? "tcp" : "udp" };
-                if (rule.Target.Kind == RouteKind.Reject)
-                    match["action"] = "reject";
-                else
-                    match["outbound"] = Target(rule.Target, server);
-                rules.Add(match);
-            }
-            final = Target(profile.Default, server);
-        }
-
+        var rules = SingBoxRouting.Rules(plan, config.Tun);
+        var ruleSets = UnifiedRuleSets.Compile(plan, loadedRuleSets);
         return JsonSerializer.Serialize(new
         {
             log = new { level = "warn" },
@@ -66,21 +33,14 @@ internal static class SingBoxConfig
                 new { type = "https", tag = "bootstrap", server = "1.1.1.1", path = "/dns-query" },
                 new { type = "https", tag = "remote", server = "1.1.1.1", path = "/dns-query", detour = Main }
             }, final = "remote" },
-            outbounds = new object[] { proxy, new { type = "direct", tag = Direct } },
-            route = new { rules, final, find_process = true, auto_detect_interface = true, default_domain_resolver = "bootstrap" },
+            outbounds = SingBoxRouting.Outbounds(plan),
+            route = new { rules, final = Main, rule_set = ruleSets, find_process = true, auto_detect_interface = true, default_domain_resolver = "bootstrap" },
             experimental = new { clash_api = new { external_controller = $"127.0.0.1:{controller}", secret } }
         });
 
-        static string Target(RouteTarget target, RouteServer server) => target.Kind switch
-        {
-            RouteKind.Main => Main,
-            RouteKind.Direct => Direct,
-            RouteKind.Server when target.Server == server => Main,
-            _ => throw new IOException("Этот профиль маршрутизации требует Mihomo. Для sing-box выберите основной сервер или прямой маршрут.")
-        };
     }
 
-    private static Dictionary<string, object> ReadOutbound(string content, string name)
+    internal static Dictionary<string, object> ReadOutbound(string content, string name)
     {
         content = content.Trim().TrimStart('\uFEFF');
         if (ServerEndpoint.DecodeBase64(content) is { } decoded)

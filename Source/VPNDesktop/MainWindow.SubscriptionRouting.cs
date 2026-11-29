@@ -128,7 +128,9 @@ public partial class MainWindow
         {
             SubscriptionChoices = [.. remaining, new(key, row.Name, selection.Destination, selection.Target)]
         }, SelectedRoutingRuleIndex);
-        Message.Text = $"Маршрут для «{row.Name}» сохранён. Нажмите «Применить».";
+        Message.Text = session?.Core == CoreKind.SingBox
+            ? $"Маршрут для «{row.Name}» сохранён. Переподключите VPN."
+            : $"Маршрут для «{row.Name}» сохранён. Нажмите «Применить».";
     });
 
     private async void AddSubscriptionGroupRule(object sender, RoutedEventArgs e) => await EditDraftAsync(profile =>

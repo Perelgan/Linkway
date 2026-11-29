@@ -472,7 +472,10 @@ public partial class MainWindow : Window
         var configuration = SessionConfiguration(server, routing.Active);
         if (configuration.Core == CoreKind.SingBox)
         {
-            _ = SingBoxConfig.Build(configuration, 1, 2, "");
+            var plan = UnifiedRoutingPlan.Build(1, 2, "", server.Source, server.Node.Name, profiles,
+                routing.Active, clientSettings.DirectLan, clientSettings.Network);
+            var ruleSets = await UnifiedRuleSets.LoadAsync(plan, lifetime.Token);
+            _ = SingBoxConfig.Build(configuration, 1, 2, "", ruleSets);
             Message.Text = "Проверяем ядро sing-box…";
             await Task.Run(() => SingBoxInstallation.InstallAsync(lifetime.Token), lifetime.Token);
         }

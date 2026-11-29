@@ -94,7 +94,7 @@ public partial class MainWindow
         ConnectionCore.SelectedIndex = singBox ? 1 : 0;
         ConnectionCoreNote.Visibility = singBox ? Visibility.Visible : Visibility.Collapsed;
         ConnectionCoreNote.Text = "Экспериментальные режимы PROXY и TUN с ручным выбором сервера. " +
-            "Ядро скачивается при первом подключении. Правила подписки Clash и расширенные настройки DNS доступны с Mihomo.";
+            "Ядро скачивается при первом подключении. Маршрутизация подписки преобразуется автоматически. Расширенные настройки DNS доступны с Mihomo.";
         KillSwitchToggle.IsEnabled = idle && !connected && !killSwitch && !backgroundUnavailable && TunMode.IsChecked == true;
         KillSwitchRelease.IsEnabled = idle && !connected && killSwitch;
         KillSwitchRelease.Visibility = !connected && killSwitch ? Visibility.Visible : Visibility.Collapsed;

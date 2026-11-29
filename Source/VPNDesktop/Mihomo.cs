@@ -45,13 +45,13 @@ internal sealed partial class Mihomo : IAsyncDisposable
     public static Task<Mihomo> StartAsync(Profile source, string node, Profile[] sources, RoutingProfile? profile,
         bool bypassLan, CancellationToken cancellationToken, string? sessionRoot = null, NetworkOptions? network = null,
         string? automaticTestUrl = null) =>
-        StartAsync((port, controller, secret) => RoutingConfig.Build(port, controller, secret,
-            source, node, sources, profile, bypassLan, network, automaticTestUrl), cancellationToken, sessionRoot);
+        StartAsync((port, controller, secret) => UnifiedRoutingPlan.Build(port, controller, secret,
+            source, node, sources, profile, bypassLan, network, automaticTestUrl).Mihomo, cancellationToken, sessionRoot);
 
     internal static Task<Mihomo> StartHostedAsync(Profile source, string node, Profile[] sources, RoutingProfile? profile,
         bool bypassLan, NetworkOptions? network, string runtimeDirectory, CancellationToken cancellationToken) =>
-        StartAsync((port, controller, secret) => RoutingConfig.Build(port, controller, secret,
-            source, node, sources, profile, bypassLan, network), cancellationToken, runtimeDirectory,
+        StartAsync((port, controller, secret) => UnifiedRoutingPlan.Build(port, controller, secret,
+            source, node, sources, profile, bypassLan, network).Mihomo, cancellationToken, runtimeDirectory,
             executablePath: Path.Combine(runtimeDirectory, "mihomo.exe"));
 
     internal async Task<string> ReadVersionAsync(CancellationToken token)
@@ -146,7 +146,7 @@ internal sealed partial class Mihomo : IAsyncDisposable
         var profile = new Profile(Guid.NewGuid(), label, null, yaml, [new Node(label, "Http")], label);
         string? directory = Path.GetDirectoryName(executable);
         await using var core = await StartAsync(
-            (port, controller, secret) => RoutingConfig.Build(port, controller, secret, profile, label, [profile], null, false),
+            (port, controller, secret) => UnifiedRoutingPlan.Build(port, controller, secret, profile, label, [profile], null, false).Mihomo,
             cancellationToken, directory, executablePath: executable);
         using var version = await core.GetAsync("version", cancellationToken);
         if (!version.RootElement.TryGetProperty("version", out var reported) ||
