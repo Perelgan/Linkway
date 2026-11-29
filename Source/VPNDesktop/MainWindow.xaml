@@ -246,8 +246,25 @@
                                                     </StackPanel>
                                                 </StackPanel>
                                                 <Border Grid.Column="2" Style="{StaticResource ServerStatus}" Margin="0,0,9,0"
-                                                        VerticalAlignment="Center" HorizontalAlignment="Right">
-                                                    <TextBlock Text="{Binding StatusText}" FontSize="{StaticResource CaptionSize}"/>
+                                                        VerticalAlignment="Center" HorizontalAlignment="Right" ToolTip="{Binding StatusDescription}"
+                                                        AutomationProperties.Name="{Binding StatusDescription}">
+                                                    <Grid>
+                                                        <TextBlock Text="{Binding StatusText}" FontSize="{StaticResource CaptionSize}">
+                                                            <TextBlock.Style>
+                                                                <Style TargetType="TextBlock">
+                                                                    <Style.Triggers><DataTrigger Binding="{Binding ShowQuality}" Value="True"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+                                                                </Style>
+                                                            </TextBlock.Style>
+                                                        </TextBlock>
+                                                        <local:ServerQualityIndicator Level="{Binding SignalLevel}" UseBars="{Binding SignalBars}" Foreground="{DynamicResource Success}">
+                                                            <local:ServerQualityIndicator.Style>
+                                                                <Style TargetType="local:ServerQualityIndicator">
+                                                                    <Setter Property="Visibility" Value="Collapsed"/>
+                                                                    <Style.Triggers><DataTrigger Binding="{Binding ShowQuality}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                                                                </Style>
+                                                            </local:ServerQualityIndicator.Style>
+                                                        </local:ServerQualityIndicator>
+                                                    </Grid>
                                                 </Border>
                                                 <Button Grid.Column="3" Style="{StaticResource RowAction}" Content="Проверить"
                                                         Click="CheckServerRow" VerticalAlignment="Center"
@@ -989,11 +1006,21 @@
                                 </StackPanel>
                             </Expander>
                             <Expander x:Name="AppearanceSection" Style="{StaticResource SettingsSection}"
-                                      Header="Оформление" Tag="Тема, цвета и расположение меню" IsExpanded="True"
+                                      Header="Оформление" Tag="Тема, меню и индикатор серверов" IsExpanded="True"
                                       Expanded="PageSectionChanged" Collapsed="PageSectionChanged">
                                 <StackPanel>
                                     <TextBlock x:Name="ThemeSummary" Text="Тёмная тема" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,0,0,12"/>
-                                    <Button x:Name="ThemeEditorButton" Content="Настроить тему" Click="OpenThemeEditor" HorizontalAlignment="Left"/>
+                                    <Button x:Name="ThemeEditorButton" Content="Настроить тему" Click="OpenThemeEditor" HorizontalAlignment="Left" Margin="0,0,0,16"/>
+                                    <TextBlock Style="{StaticResource Label}" Text="Индикатор в списке серверов"/>
+                                    <ComboBox x:Name="ServerDisplayBox" Style="{StaticResource RoutingSelect}" SelectedIndex="0"
+                                              SelectionChanged="ServerDisplayChanged" AutomationProperties.Name="Индикатор серверов">
+                                        <ComboBoxItem Content="Пинг (по умолчанию)"/>
+                                        <ComboBoxItem Content="Доступен"/>
+                                        <ComboBoxItem Content="Точки"/>
+                                        <ComboBoxItem Content="Полоски сигнала"/>
+                                    </ComboBox>
+                                    <TextBlock Text="Точки и полоски отражают TCP-задержку, а не скорость загрузки. Точное значение — в подсказке сервера."
+                                               TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,10,0,0"/>
                                 </StackPanel>
                             </Expander>
                             <Expander x:Name="StartupSection" Style="{StaticResource SettingsSection}"

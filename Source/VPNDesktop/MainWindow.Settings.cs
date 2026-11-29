@@ -144,6 +144,7 @@ public partial class MainWindow
         DeveloperModeToggle.IsChecked = clientSettings.DeveloperMode;
         UpdateLocalProxyControls();
         InitializeAppearance();
+        ApplyServerDisplay();
         UpdateAtStartup.IsChecked = clientSettings.CheckUpdatesAtStartup;
         UpdateInterval.SelectedIndex = Math.Max(0, Array.IndexOf(UpdateHours, clientSettings.UpdateIntervalHours));
         RestoreSectionStates(clientSettings.ExpandedSections);

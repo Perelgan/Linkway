@@ -229,9 +229,9 @@ try
         await WindowsDirectProbe.MeasureAsync(new("127.0.0.1", deadPort, true), [], token) is null,
         "Direct TCP probes reach the actual port and report closed ports without a Mihomo process");
     serverDisplay.SetCheckState(ServerCheckState.Available, 47);
-    Require(serverDisplay.StatusText == "Доступен", "Response time is hidden by default");
-    serverDisplay.ShowLatency = true;
-    Require(serverDisplay.StatusText == "47 мс", "Developer mode shows the measured response time");
+    Require(serverDisplay.StatusText == "47 мс", "Response time is visible by default");
+    serverDisplay.Display = ServerStatusDisplay.Availability;
+    Require(serverDisplay.StatusText == "Доступен", "Availability display is selectable independently of developer mode");
     Profile unavailable = Source("Unavailable", deadPort);
     var sources = new[] { first, second, unavailable };
     var secondServer = new RouteServer(RouteServer.SourceKey(second), "Same name");

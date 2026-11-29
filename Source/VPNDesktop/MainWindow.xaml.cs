@@ -98,7 +98,7 @@ public partial class MainWindow : Window
         string? activeName = AutomaticServerEnabled ? automaticRoute?.Server : route?.Name;
         foreach (var server in NodesList.Items.OfType<ServerChoice>())
         {
-            server.ShowLatency = clientSettings.DeveloperMode;
+            server.Display = CurrentServerDisplay;
             server.IsConnected = route is not null && server.Node.Name == activeName &&
                 RouteServer.SourceKey(server.Source) == route.Source && server.Source.Content == active?.Source.Content;
         }

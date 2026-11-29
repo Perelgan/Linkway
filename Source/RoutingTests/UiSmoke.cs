@@ -76,6 +76,7 @@ internal static class UiSmoke
                 VerifySettingsMotion(window);
                 VerifySettingsCardMovement();
                 VerifyAppearanceEditor(window);
+                ServerIndicatorUiChecks.Run(window);
                 VerifyCoreVersionSection(window);
                 VerifyDnsEditors(window);
                 VerifyLocalProxyDeveloperControls(window);

@@ -2,6 +2,8 @@ using System.ComponentModel;
 
 namespace VPNDesktop;
 
+internal enum ServerStatusDisplay { Ping, Availability, Dots, Signal }
+
 internal enum ServerCheckState
 {
     None,
@@ -27,20 +29,28 @@ internal sealed class ServerChoice(Profile source, Node node) : INotifyPropertyC
     };
     public ServerCheckState CheckState { get; private set; }
     private int delay;
-    private bool isConnected, showLatency;
+    private bool isConnected;
+    private ServerStatusDisplay display;
     public int? Latency => CheckState == ServerCheckState.Available ? delay : null;
 
-    public bool ShowLatency
+    public ServerStatusDisplay Display
     {
-        get => showLatency;
+        get => display;
         set
         {
-            if (showLatency == value)
-                return;
-            showLatency = value;
-            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(StatusText)));
+            value = Enum.IsDefined(value) ? value : ServerStatusDisplay.Ping;
+            if (display == value) return;
+            display = value;
+            NotifyStatus();
         }
     }
+
+    public bool ShowQuality => CheckState == ServerCheckState.Available && Display is ServerStatusDisplay.Dots or ServerStatusDisplay.Signal;
+    public bool SignalBars => Display == ServerStatusDisplay.Signal;
+    public int SignalLevel => Latency switch { <= 100 => 4, <= 200 => 3, <= 350 => 2, not null => 1, _ => 0 };
+    public string StatusDescription => CheckState == ServerCheckState.Available
+        ? $"Доступен · TCP-задержка {delay} мс. {SignalLevel} из 4: чем ниже задержка, тем больше отметок. Это не замер скорости загрузки."
+        : StatusText;
 
     public bool IsConnected
     {
@@ -58,7 +68,7 @@ internal sealed class ServerChoice(Profile source, Node node) : INotifyPropertyC
     {
         ServerCheckState.Queued => "В очереди",
         ServerCheckState.Testing => "Проверка…",
-        ServerCheckState.Available => ShowLatency ? $"{delay} мс" : "Доступен",
+        ServerCheckState.Available => Display == ServerStatusDisplay.Availability ? "Доступен" : $"{delay} мс",
         ServerCheckState.Unavailable => "Нет ответа",
         ServerCheckState.Unsupported => "Без TCP-замера",
         ServerCheckState.Error => "Ошибка проверки",
@@ -72,6 +82,12 @@ internal sealed class ServerChoice(Profile source, Node node) : INotifyPropertyC
         CheckState = state;
         delay = delayMs;
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(CheckState)));
-        PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(nameof(StatusText)));
+        NotifyStatus();
+    }
+
+    private void NotifyStatus()
+    {
+        foreach (string name in new[] { nameof(StatusText), nameof(StatusDescription), nameof(Latency), nameof(ShowQuality), nameof(SignalBars), nameof(SignalLevel) })
+            PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(name));
     }
 }

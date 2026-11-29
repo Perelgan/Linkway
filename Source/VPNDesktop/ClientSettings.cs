@@ -35,6 +35,7 @@ internal sealed record ClientSettings(bool Tun = false, bool DirectLan = false, 
     public int UpdateIntervalHours { get; init; }
     public Dictionary<string, bool>? ExpandedSections { get; init; }
     public AppearanceOptions? Appearance { get; init; }
+    public ServerStatusDisplay ServerDisplay { get; init; }
 
 
     public static ClientSettings Load() => Load(PathName);

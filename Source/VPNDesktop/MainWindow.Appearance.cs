@@ -90,6 +90,37 @@ public partial class MainWindow
         }
     }
 
+    private bool changingServerDisplay;
+    private ServerStatusDisplay CurrentServerDisplay => Enum.IsDefined(clientSettings.ServerDisplay)
+        ? clientSettings.ServerDisplay : ServerStatusDisplay.Ping;
+
+    internal void ApplyServerDisplay()
+    {
+        changingServerDisplay = true;
+        try { ServerDisplayBox.SelectedIndex = (int)CurrentServerDisplay; }
+        finally { changingServerDisplay = false; }
+        foreach (var server in NodesList.Items.OfType<ServerChoice>())
+            server.Display = CurrentServerDisplay;
+    }
+
+    private void ServerDisplayChanged(object sender, SelectionChangedEventArgs args)
+    {
+        if (!settingsInitialized || changingServerDisplay || ServerDisplayBox.SelectedIndex < 0) return;
+        var display = (ServerStatusDisplay)ServerDisplayBox.SelectedIndex;
+        if (display == CurrentServerDisplay) return;
+        try
+        {
+            var updated = clientSettings with { ServerDisplay = display };
+            updated.Save();
+            clientSettings = updated;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
+        {
+            Message.Text = "Не удалось сохранить отображение серверов.";
+        }
+        ApplyServerDisplay();
+    }
+
     private void ApplyMenuLayout(AppearanceOptions options)
     {
         bool horizontal = options.Menu is MenuPosition.Top or MenuPosition.Bottom;
