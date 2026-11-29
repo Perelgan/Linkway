@@ -73,6 +73,7 @@ internal static class UiSmoke
                 VerifyPageSections(window);
                 VerifySectionPersistence(window);
                 VerifySettingsMotion(window);
+                VerifySettingsCardMovement();
                 VerifyAppearanceEditor(window);
                 VerifyCoreVersionSection(window);
                 VerifyDnsEditors(window);
@@ -287,6 +288,68 @@ internal static class UiSmoke
             PumpUi(350);
             if (proxy.IsChecked == true || Math.Abs(slide.X - 150) > 0.1 || Math.Abs(reveal.ActualHeight - 100) > 0.1 || Math.Abs(thumb.X - 12) > 0.1)
                 throw new InvalidOperationException("Animated controls did not reach their final positions.");
+        }
+        finally { host.Close(); }
+    }
+
+    private static void VerifySettingsCardMovement()
+    {
+        var columns = new SettingsColumns { BalanceColumns = true };
+        var first = new Border { Height = 240 };
+        var second = new Border { Height = 100 };
+        var original = new ScaleTransform(1, 1);
+        var third = new Border { Height = 120, RenderTransform = original };
+        columns.Children.Add(first);
+        columns.Children.Add(second);
+        columns.Children.Add(third);
+        var host = new Window
+        {
+            Content = columns, Width = 840, Height = 500, Left = -32000, Top = -32000,
+            ShowActivated = false, ShowInTaskbar = false, WindowStyle = WindowStyle.None
+        };
+        try
+        {
+            host.Show();
+            PumpUi(500);
+            Point initial = third.TranslatePoint(new Point(), columns);
+            first.Height = 40;
+            columns.UpdateLayout();
+            Point start = third.TranslatePoint(new Point(), columns);
+            if (SystemParameters.ClientAreaAnimation && (start - initial).Length > 1)
+                throw new InvalidOperationException("A settings card jumped to its new column before its movement animation.");
+            Point middle = start;
+            if (SystemParameters.ClientAreaAnimation)
+            {
+                // WPF can defer the first animation tick for an off-screen test window.
+                var wait = System.Diagnostics.Stopwatch.StartNew();
+                do
+                {
+                    PumpUi(16);
+                    middle = third.TranslatePoint(new Point(), columns);
+                } while (middle.X >= initial.X && wait.ElapsedMilliseconds < 2000);
+                if (middle.X <= 0 || middle.X >= initial.X)
+                    throw new InvalidOperationException($"Settings cards must move through intermediate positions between columns: initial={initial}, start={start}, middle={middle}.");
+            }
+            first.Height = 240;
+            columns.UpdateLayout();
+            Point reversed = third.TranslatePoint(new Point(), columns);
+            if (SystemParameters.ClientAreaAnimation && (reversed - middle).Length > 2)
+                throw new InvalidOperationException("A repeated layout change must continue from the card's current visible position.");
+            PumpUi(550);
+            if ((third.TranslatePoint(new Point(), columns) - initial).Length > 1)
+                throw new InvalidOperationException("Interrupted settings card movement did not settle in the correct position.");
+            first.Height = 40;
+            columns.UpdateLayout();
+            PumpUi(50);
+            third.Visibility = Visibility.Collapsed;
+            columns.UpdateLayout();
+            third.Visibility = Visibility.Visible;
+            columns.UpdateLayout();
+            if ((third.TranslatePoint(new Point(), columns) - new Point(0, 56)).Length > 1)
+                throw new InvalidOperationException("A newly shown card must not inherit a stale movement offset.");
+            columns.Children.Remove(third);
+            if (!ReferenceEquals(third.RenderTransform, original))
+                throw new InvalidOperationException("Removing a settings card must restore its original transform.");
         }
         finally { host.Close(); }
     }

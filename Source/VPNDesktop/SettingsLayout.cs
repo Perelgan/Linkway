@@ -15,6 +15,28 @@ public sealed class SettingsColumns : Panel
 
     public bool BalanceColumns { get => (bool)GetValue(BalanceColumnsProperty); set => SetValue(BalanceColumnsProperty, value); }
 
+    private sealed class CardMotion(Transform original)
+    {
+        public readonly Transform Original = original;
+        public readonly TranslateTransform Offset = new();
+        public readonly TransformGroup Transform = new();
+        public Point Position;
+        public bool Arranged;
+        public int Revision;
+    }
+
+    private readonly Dictionary<UIElement, CardMotion> cardMotions = [];
+    private static readonly Duration MoveDuration = new(TimeSpan.FromMilliseconds(420));
+
+    public SettingsColumns()
+    {
+        IsVisibleChanged += (_, args) =>
+        {
+            if (!(bool)args.NewValue)
+                foreach (var motion in cardMotions.Values) ResetMotion(motion);
+        };
+    }
+
     private const double Gap = 16;
     private int ColumnCount(double width) => width >= 700 ? 2 : 1;
     private int PickColumn(UIElement child, int index, double[] heights)
@@ -55,13 +77,90 @@ public sealed class SettingsColumns : Panel
         for (int index = 0; index < InternalChildren.Count; index++)
         {
             UIElement child = InternalChildren[index];
-            if (child.Visibility == Visibility.Collapsed) continue;
+            if (child.Visibility == Visibility.Collapsed)
+            {
+                if (cardMotions.TryGetValue(child, out var hidden)) ResetMotion(hidden);
+                continue;
+            }
             int column = PickColumn(child, visibleIndex++, heights);
-            child.Arrange(new Rect(column * (width + Gap), heights[column], width, child.DesiredSize.Height));
+            var slot = new Rect(column * (width + Gap), heights[column], width, child.DesiredSize.Height);
+            ArrangeCard(child, slot);
             heights[column] += child.DesiredSize.Height + Gap;
         }
         return finalSize;
     }
+
+    private void ArrangeCard(UIElement child, Rect slot)
+    {
+        bool animate = BalanceColumns && IsLoaded && IsVisible && SystemParameters.ClientAreaAnimation;
+        if (!cardMotions.TryGetValue(child, out var motion))
+        {
+            if (!BalanceColumns) { child.Arrange(slot); return; }
+            motion = new(child.RenderTransform);
+            motion.Transform.Children.Add(motion.Original);
+            motion.Transform.Children.Add(motion.Offset);
+            child.RenderTransform = motion.Transform;
+            cardMotions.Add(child, motion);
+        }
+
+        // Keep the current visible position when an expansion or another click changes the destination.
+        Point previous = motion.Position + new Vector(motion.Offset.X, motion.Offset.Y);
+        bool moved = motion.Arranged && (motion.Position - slot.TopLeft).Length > 0.1;
+        child.Arrange(slot);
+        motion.Position = slot.TopLeft;
+        if (!animate || !motion.Arranged)
+        {
+            ResetMotion(motion);
+        }
+        else if (moved)
+        {
+            motion.Revision++;
+            AnimateOffset(TranslateTransform.XProperty, previous.X - slot.X);
+            AnimateOffset(TranslateTransform.YProperty, previous.Y - slot.Y);
+        }
+        motion.Arranged = true;
+
+        void AnimateOffset(DependencyProperty property, double from)
+        {
+            int revision = motion.Revision;
+            motion.Offset.BeginAnimation(property, null);
+            // Preserve the visible position before WPF samples the new animation's first tick.
+            motion.Offset.SetValue(property, Math.Abs(from) > 0.1 ? from : 0d);
+            if (Math.Abs(from) <= 0.1) return;
+            var animation = new DoubleAnimation(from, 0, MoveDuration)
+            {
+                EasingFunction = new SineEase { EasingMode = EasingMode.EaseOut },
+                FillBehavior = FillBehavior.Stop
+            };
+            animation.Completed += (_, _) =>
+            {
+                if (motion.Revision != revision) return;
+                motion.Offset.BeginAnimation(property, null);
+                motion.Offset.SetValue(property, 0d);
+            };
+            motion.Offset.BeginAnimation(property, animation);
+        }
+    }
+
+    private static void ResetMotion(CardMotion motion)
+    {
+        motion.Revision++;
+        motion.Offset.BeginAnimation(TranslateTransform.XProperty, null);
+        motion.Offset.BeginAnimation(TranslateTransform.YProperty, null);
+        motion.Offset.X = motion.Offset.Y = 0;
+        motion.Arranged = false;
+    }
+
+    protected override void OnVisualChildrenChanged(DependencyObject visualAdded, DependencyObject visualRemoved)
+    {
+        if (visualRemoved is UIElement child && cardMotions.Remove(child, out var motion))
+        {
+            ResetMotion(motion);
+            if (ReferenceEquals(child.RenderTransform, motion.Transform)) child.RenderTransform = motion.Original;
+        }
+        base.OnVisualChildrenChanged(visualAdded, visualRemoved);
+    }
+
 }
 
 // Reveal the content at its natural size instead of scaling text during expansion.
