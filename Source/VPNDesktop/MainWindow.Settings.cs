@@ -68,7 +68,7 @@ public partial class MainWindow
     private void UpdateSectionButtons()
     {
         foreach (var page in SectionPages())
-            page.Button.Content = page.Columns.Children.OfType<Expander>().Any(section => section.IsExpanded)
+            page.Button.Content = page.Columns.Children.OfType<Expander>().Any(section => section.Visibility != Visibility.Collapsed && section.IsExpanded)
                 ? "Свернуть все" : "Развернуть все";
     }
 
@@ -92,7 +92,7 @@ public partial class MainWindow
     {
         if (sender is not Button { Tag: SettingsColumns columns })
             return;
-        var sections = columns.Children.OfType<Expander>().ToArray();
+        var sections = columns.Children.OfType<Expander>().Where(section => section.Visibility != Visibility.Collapsed).ToArray();
         bool expand = !sections.Any(section => section.IsExpanded);
         changingSections = true;
         try

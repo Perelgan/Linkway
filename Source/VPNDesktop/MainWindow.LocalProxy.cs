@@ -13,7 +13,8 @@ public partial class MainWindow
 
     private void UpdateLocalProxyControls()
     {
-        LocalProxyDeveloperPanel.Visibility = clientSettings.DeveloperMode ? Visibility.Visible : Visibility.Collapsed;
+        DeveloperSection.Visibility = LocalProxyDeveloperPanel.Visibility = clientSettings.DeveloperMode ? Visibility.Visible : Visibility.Collapsed;
+        UpdateSectionButtons();
         RegenerateLocalProxyButton.IsEnabled = session is null && !backgroundUnavailable && !busy;
         CopyLocalProxyUsernameButton.IsEnabled = CopyLocalProxyPasswordButton.IsEnabled = !busy && !backgroundUnavailable;
         LocalProxyStatus.Text = session is null ? "Новый пароль будет использоваться при следующем подключении."

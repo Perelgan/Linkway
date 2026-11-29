@@ -97,9 +97,9 @@ internal static class UiSmoke
         ((RadioButton)window.FindName("SettingsNav")).IsChecked = true;
         var layout = (FrameworkElement)window.Content;
         var columns = (SettingsColumns)window.FindName("SettingsSections");
-        var sections = columns.Children.OfType<Expander>().ToArray();
-        if (sections.Length != 6)
-            throw new InvalidOperationException("All six settings sections must remain available.");
+        var sections = columns.Children.OfType<Expander>().Where(section => section.Visibility != Visibility.Collapsed).ToArray();
+        if (sections.Length != 5 || columns.Children.OfType<Expander>().Count() != 6)
+            throw new InvalidOperationException("Settings must show five sections and keep the developer section hidden by default.");
         foreach (bool light in new[] { false, true })
         {
             window.ApplyTheme(light);
@@ -522,11 +522,16 @@ internal static class UiSmoke
         {
             settings.SetValue(window, new ClientSettings(DeveloperMode: false));
             update.Invoke(window, null);
-            if (panel.Visibility != Visibility.Collapsed)
-                throw new InvalidOperationException("Proxy credential controls must be hidden outside developer mode.");
+            if (panel.Visibility != Visibility.Collapsed || ((Expander)window.FindName("DeveloperSection")).Visibility != Visibility.Collapsed)
+                throw new InvalidOperationException("The complete developer section must be hidden outside developer mode.");
+            var appSection = (Expander)window.FindName("UpdatesSection");
+            var toggle = (CheckBox)window.FindName("DeveloperModeToggle");
+            if (!((StackPanel)appSection.Content).Children.Contains(toggle))
+                throw new InvalidOperationException("The developer toggle must be in the application/core section.");
             settings.SetValue(window, new ClientSettings(DeveloperMode: true));
             update.Invoke(window, null);
-            if (panel.Visibility != Visibility.Visible || window.FindName("RegenerateLocalProxyButton") is not Button ||
+            if (panel.Visibility != Visibility.Visible || ((Expander)window.FindName("DeveloperSection")).Visibility != Visibility.Visible ||
+                window.FindName("RegenerateLocalProxyButton") is not Button ||
                 panel.Children.OfType<TextBox>().Any() || panel.Children.OfType<PasswordBox>().Any())
                 throw new InvalidOperationException("Developer proxy credentials must support regeneration without a manual password editor.");
             Render((FrameworkElement)window.Content);

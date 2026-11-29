@@ -954,7 +954,7 @@
                                    Text="Для смены режима или ядра сначала отключите VPN." TextWrapping="Wrap" Margin="0,0,0,13"/>
                         <local:SettingsColumns x:Name="SettingsSections">
                             <Expander x:Name="ConnectionSection" Style="{StaticResource SettingsSection}"
-                                      Header="Режим подключения" Tag="Ядро и режим VPN" IsExpanded="True"
+                                      Header="Подключение и маршрутизация" Tag="Ядро, режим VPN, локальная сеть и Kill Switch" IsExpanded="True"
                                       Expanded="PageSectionChanged" Collapsed="PageSectionChanged">
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource Label}" Text="Ядро подключения"/>
@@ -976,33 +976,7 @@
                                     </Border>
                                     <TextBlock x:Name="ConnectionModeDescription" Text="Для приложений, которые используют системный прокси Windows."
                                                Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,12,0,0" MinHeight="60"/>
-                                </StackPanel>
-                            </Expander>
-                            <Expander x:Name="AppearanceSection" Style="{StaticResource SettingsSection}"
-                                      Header="Оформление" Tag="Тема и режим разработчика" IsExpanded="True"
-                                      Expanded="PageSectionChanged" Collapsed="PageSectionChanged">
-                                <StackPanel>
-                                    <TextBlock x:Name="ThemeSummary" Text="Тёмная тема" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,0,0,12"/>
-                                    <Button x:Name="ThemeEditorButton" Content="Настроить тему" Click="OpenThemeEditor" HorizontalAlignment="Left"/>
-                                    <CheckBox x:Name="DeveloperModeToggle" Style="{StaticResource SettingToggle}" Content="Режим разработчика"
-                                              Click="DeveloperModeChanged" ToolTip="Показывает задержку маршрута, серверов и управление паролем локального прокси." Margin="0,12,0,0"/>
-                                    <StackPanel x:Name="LocalProxyDeveloperPanel" Visibility="Collapsed" Margin="0,14,0,0">
-                                        <TextBlock Text="Пароль локального прокси" FontWeight="SemiBold" Margin="0,0,0,8"/>
-                                        <TextBlock Text="Пароль обязателен и создаётся автоматически. Для настройки приложения скопируйте логин и пароль. Ручной ввод недоступен. Пересоздание доступно после отключения VPN."
-                                                   Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,0,0,12"/>
-                                        <WrapPanel>
-                                            <Button x:Name="CopyLocalProxyUsernameButton" Content="Скопировать логин" Click="CopyLocalProxyUsername" Margin="0,0,8,8"/>
-                                            <Button x:Name="CopyLocalProxyPasswordButton" Content="Скопировать пароль" Click="CopyLocalProxyPassword" Margin="0,0,0,8"/>
-                                        </WrapPanel>
-                                        <Button x:Name="RegenerateLocalProxyButton" Content="Пересоздать пароль" Click="RegenerateLocalProxyPassword" HorizontalAlignment="Left"/>
-                                        <TextBlock x:Name="LocalProxyStatus" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"/>
-                                    </StackPanel>
-                                </StackPanel>
-                            </Expander>
-                            <Expander x:Name="RoutingSection" Style="{StaticResource SettingsSection}"
-                                      Header="Маршрутизация" Tag="Локальная сеть и Kill Switch" IsExpanded="False"
-                                      Expanded="PageSectionChanged" Collapsed="PageSectionChanged">
-                                <StackPanel>
+                                    <Border BorderBrush="{DynamicResource Line}" BorderThickness="0,1,0,0" Margin="0,16,0,16"/>
                                     <CheckBox x:Name="BypassLan" Content="Локальная сеть напрямую"
                                               Style="{StaticResource SettingToggle}" Checked="BypassLanChanged" Unchecked="BypassLanChanged"/>
                                     <TextBlock Text="Трафик к локальным адресам проходит мимо VPN."
@@ -1012,6 +986,14 @@
                                     <TextBlock x:Name="KillSwitchNote" Foreground="{DynamicResource Muted}" Margin="44,6,0,0" TextWrapping="Wrap"/>
                                     <Button x:Name="KillSwitchRelease" Content="Снять блокировку сети" Click="ReleaseKillSwitch"
                                             Style="{StaticResource RouteAction}" HorizontalAlignment="Left" Margin="44,10,0,0" Visibility="Collapsed"/>
+                                </StackPanel>
+                            </Expander>
+                            <Expander x:Name="AppearanceSection" Style="{StaticResource SettingsSection}"
+                                      Header="Оформление" Tag="Тема, цвета и расположение меню" IsExpanded="True"
+                                      Expanded="PageSectionChanged" Collapsed="PageSectionChanged">
+                                <StackPanel>
+                                    <TextBlock x:Name="ThemeSummary" Text="Тёмная тема" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                                    <Button x:Name="ThemeEditorButton" Content="Настроить тему" Click="OpenThemeEditor" HorizontalAlignment="Left"/>
                                 </StackPanel>
                             </Expander>
                             <Expander x:Name="StartupSection" Style="{StaticResource SettingsSection}"
@@ -1053,11 +1035,16 @@
                                             <TextBlock Style="{StaticResource Label}" Text="Протокол"/>
                                             <ComboBox x:Name="DnsProtocolBox" SelectionChanged="DnsProtocolChanged" Margin="0,0,0,12"
                                                       AutomationProperties.Name="Протокол DNS">
-                                                <ComboBoxItem Content="DoH · HTTPS" Tag="https" IsSelected="True"/>
-                                                <ComboBoxItem Content="DoT · TLS" Tag="tls"/>
-                                                <ComboBoxItem Content="DoQ · QUIC" Tag="quic"/>
-                                                <ComboBoxItem Content="DNS · UDP" Tag="udp"/>
-                                                <ComboBoxItem Content="DNS · TCP" Tag="tcp"/>
+                                                <ComboBoxItem Content="DoH · HTTPS — рекомендуется" Tag="https" IsSelected="True"
+                                                              ToolTip="Рекомендуемый вариант по умолчанию. DNS шифруется внутри HTTPS."/>
+                                                <ComboBoxItem Content="DoT · TLS — рекомендуется" Tag="tls"
+                                                              ToolTip="Шифрованный DNS через TLS. Альтернатива DoH; отдельный порт может быть недоступен в некоторых сетях."/>
+                                                <ComboBoxItem Content="DoQ · QUIC — при поддержке сервера" Tag="quic"
+                                                              ToolTip="Рекомендуется, если DNS-сервер поддерживает DoQ, а сеть пропускает QUIC."/>
+                                                <ComboBoxItem Content="DNS · UDP — не рекомендуется" Tag="udp"
+                                                              ToolTip="Сам протокол не шифрует DNS. При работе через VPN защищён участок до VPN-сервера; далее запросы идут без DNS-шифрования."/>
+                                                <ComboBoxItem Content="DNS · TCP — не рекомендуется" Tag="tcp"
+                                                              ToolTip="TCP не добавляет шифрование DNS. При работе через VPN защищён участок до VPN-сервера; далее запросы идут без DNS-шифрования."/>
                                             </ComboBox>
                                             <TextBlock Style="{StaticResource Label}" Text="Основной DNS-сервер"/>
                                             <ComboBox x:Name="DnsPresetBox" DisplayMemberPath="Label" SelectionChanged="DnsPresetChanged" Margin="0,0,0,12"
@@ -1133,7 +1120,7 @@
                                 </StackPanel>
                             </Expander>
                             <Expander x:Name="UpdatesSection" Style="{StaticResource SettingsSection}"
-                                      Header="Обновления" Tag="Приложение и ядро Mihomo" IsExpanded="False"
+                                      Header="Приложение и ядро" Tag="Обновления и режим разработчика" IsExpanded="False"
                                       Expanded="PageSectionChanged" Collapsed="PageSectionChanged">
                                 <StackPanel>
                                     <DockPanel LastChildFill="True" Margin="0,0,0,16">
@@ -1188,6 +1175,25 @@
                                                                      FindRequested="FindCoreBuilds" InstallRequested="InstallCoreBuild" BuildChanged="CoreBuildChanged"/>
                                         </StackPanel>
                                     </Expander>
+                                    <CheckBox x:Name="DeveloperModeToggle" Style="{StaticResource SettingToggle}" Content="Режим разработчика"
+                                              Click="DeveloperModeChanged" ToolTip="Показывает задержку маршрута, серверов и управление паролем локального прокси." Margin="0,16,0,0"/>
+                                </StackPanel>
+                            </Expander>
+                            <Expander x:Name="DeveloperSection" Style="{StaticResource SettingsSection}"
+                                      Header="Для разработчика" Tag="Диагностика и локальный прокси" IsExpanded="False" Visibility="Collapsed"
+                                      Expanded="PageSectionChanged" Collapsed="PageSectionChanged">
+                                <StackPanel>
+                                    <StackPanel x:Name="LocalProxyDeveloperPanel" Visibility="Collapsed">
+                                        <TextBlock Text="Пароль локального прокси" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                                        <TextBlock Text="Пароль обязателен и создаётся автоматически. Для настройки приложения скопируйте логин и пароль. Ручной ввод недоступен. Пересоздание доступно после отключения VPN."
+                                                   Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                                        <WrapPanel>
+                                            <Button x:Name="CopyLocalProxyUsernameButton" Content="Скопировать логин" Click="CopyLocalProxyUsername" Margin="0,0,8,8"/>
+                                            <Button x:Name="CopyLocalProxyPasswordButton" Content="Скопировать пароль" Click="CopyLocalProxyPassword" Margin="0,0,0,8"/>
+                                        </WrapPanel>
+                                        <Button x:Name="RegenerateLocalProxyButton" Content="Пересоздать пароль" Click="RegenerateLocalProxyPassword" HorizontalAlignment="Left"/>
+                                        <TextBlock x:Name="LocalProxyStatus" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                                    </StackPanel>
                                 </StackPanel>
                             </Expander>
                         </local:SettingsColumns>

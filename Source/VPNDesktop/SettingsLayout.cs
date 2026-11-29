@@ -20,11 +20,13 @@ public sealed class SettingsColumns : Panel
         int columns = ColumnCount(availableSize.Width);
         double width = Math.Max(0, (availableSize.Width - Gap * (columns - 1)) / columns);
         double[] heights = new double[columns];
+        int visibleIndex = 0;
         for (int index = 0; index < InternalChildren.Count; index++)
         {
             UIElement child = InternalChildren[index];
+            if (child.Visibility == Visibility.Collapsed) continue;
             child.Measure(new Size(width, double.PositiveInfinity));
-            heights[PickColumn(child, index, columns)] += child.DesiredSize.Height + Gap;
+            heights[PickColumn(child, visibleIndex++, columns)] += child.DesiredSize.Height + Gap;
         }
         return new Size(availableSize.Width, Math.Max(0, heights.Max() - Gap));
     }
@@ -34,10 +36,12 @@ public sealed class SettingsColumns : Panel
         int columns = ColumnCount(finalSize.Width);
         double width = Math.Max(0, (finalSize.Width - Gap * (columns - 1)) / columns);
         double[] heights = new double[columns];
+        int visibleIndex = 0;
         for (int index = 0; index < InternalChildren.Count; index++)
         {
             UIElement child = InternalChildren[index];
-            int column = PickColumn(child, index, columns);
+            if (child.Visibility == Visibility.Collapsed) continue;
+            int column = PickColumn(child, visibleIndex++, columns);
             child.Arrange(new Rect(column * (width + Gap), heights[column], width, child.DesiredSize.Height));
             heights[column] += child.DesiredSize.Height + Gap;
         }
