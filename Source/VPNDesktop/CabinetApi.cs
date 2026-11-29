@@ -86,6 +86,7 @@ internal sealed partial class CabinetApi
             && (IsActive ?? Status is "active" or "trial");
 
         public string Title => $"{DisplayName ?? "Подписка"} · №{Id}";
+        public bool CanManageAutopay => Id > 0 && !IsDaily && !IsTrial && !RequiresTariffSelection;
         public string StateLabel => IsDailyPaused ? "На паузе" : IsExpired || Status == "expired" ? "Истекла"
             : IsLimited || Status == "limited" ? "Лимит трафика" : CanConnect ? "Активна"
             : Status == "disabled" ? "Отключена" : "Недоступна";

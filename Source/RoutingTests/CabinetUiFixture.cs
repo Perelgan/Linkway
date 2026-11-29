@@ -1,6 +1,7 @@
 using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using VPNDesktop;
 
 internal static class CabinetUiFixture
@@ -39,30 +40,33 @@ internal static class CabinetUiFixture
         {
             window.ApplyTheme(light);
             Apply(window);
+            Get<RadioButton>(window, "CabinetNav").IsChecked = true;
             var plans = Get<ListBox>(window, "CabinetPlansList");
             Require(plans.Items.Count == 3 && plans.SelectedItem is CabinetApi.Plan { Id: 101 }, "All subscriptions must be visible, and the saved subscription selected.");
             Require(Get<Button>(window, "CabinetUsePlanButton").IsEnabled && Get<Button>(window, "CabinetPurchaseButton").IsEnabled,
                 "Active subscriptions and available catalog items must be actionable.");
             Require(Get<Button>(window, "CabinetAddTariffButton").IsEnabled
                 && window.FindName("CabinetSwitchButton") is null
-                && !Get<CheckBox>(window, "CabinetAutopayToggle").IsChecked!.Value,
-                "Adding a tariff uses the plus button; autopay is a direct switch.");
+                && !PlanToggle(window, 101).IsChecked!.Value && PlanToggle(window, 101).IsEnabled,
+                "Adding a tariff uses the plus button; each tariff has its own autopay switch.");
             var selectedPlan = (CabinetApi.Plan)plans.SelectedItem;
             window.ShowCabinetPlans(new(plans.Items.Cast<CabinetApi.Plan>().Select(p =>
                 p.Id == selectedPlan.Id ? p with { AutopayEnabled = true } : p).ToArray()));
-            Require(Get<CheckBox>(window, "CabinetAutopayToggle").IsChecked == true,
-                "The autopay switch reflects the server's enabled state.");
+            Require(PlanToggle(window, 101).IsChecked == true && PlanToggle(window, 202).IsChecked == false,
+                "Each row reflects only its own subscription's autopay state.");
             plans.SelectedIndex = 1;
             Require(!Get<Button>(window, "CabinetUsePlanButton").IsEnabled && Get<Button>(window, "CabinetRenewButton").IsEnabled,
                 "An expired subscription can be renewed but cannot be selected for VPN.");
             plans.SelectedIndex = 2;
             Require(Get<Button>(window, "CabinetPauseButton").Visibility == Visibility.Visible
                 && Equals(Get<Button>(window, "CabinetPauseButton").Content, "Возобновить…")
-                && !Get<Button>(window, "CabinetRenewButton").IsEnabled, "Paused daily subscriptions offer resume instead of periodic renewal.");
+                && !Get<Button>(window, "CabinetRenewButton").IsEnabled && !PlanToggle(window, 303).IsEnabled,
+                "Paused daily subscriptions offer resume instead of periodic renewal or balance autopay.");
             Apply(window, pending: true);
             Require(!Get<Button>(window, "CabinetPurchaseButton").IsEnabled && !Get<Button>(window, "CabinetTopUpButton").IsEnabled
                 && Get<Button>(window, "CabinetCheckPaymentButton").IsEnabled
-                && Get<Button>(window, "CabinetReviewOperationButton").Visibility == Visibility.Visible,
+                && Get<Button>(window, "CabinetReviewOperationButton").Visibility == Visibility.Visible
+                && !PlanToggle(window, 101).IsEnabled,
                 "Unconfirmed operations block new charges but allow checking existing payments.");
             var layout = (FrameworkElement)window.Content;
             layout.Measure(new Size(790, 765));
@@ -81,6 +85,29 @@ internal static class CabinetUiFixture
         Update(window);
     }
     private static void Update(MainWindow window) => typeof(MainWindow).GetMethod("UpdateCabinetControls", BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(window, [true, false]);
+    private static CheckBox PlanToggle(MainWindow window, long id)
+    {
+        var layout = (FrameworkElement)window.Content;
+        layout.Measure(new Size(1120, 765));
+        layout.Arrange(new Rect(0, 0, 1120, 765));
+        layout.UpdateLayout();
+        var list = Get<ListBox>(window, "CabinetPlansList");
+        var plan = list.Items.Cast<CabinetApi.Plan>().Single(p => p.Id == id);
+        list.ScrollIntoView(plan);
+        list.UpdateLayout();
+        var row = (ListBoxItem)list.ItemContainerGenerator.ContainerFromItem(plan);
+        return FindToggle(row) ?? throw new InvalidOperationException("The tariff row is missing its autopay switch.");
+    }
+    private static CheckBox? FindToggle(DependencyObject parent)
+    {
+        for (int index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            if (child is CheckBox { Name: "PlanAutopayToggle" } toggle) return toggle;
+            if (FindToggle(child) is { } nested) return nested;
+        }
+        return null;
+    }
     private static void Set(MainWindow window, string name, object? value) => typeof(MainWindow).GetField(name, BindingFlags.Instance | BindingFlags.NonPublic)!.SetValue(window, value);
     private static T Get<T>(MainWindow window, string name) => (T)window.FindName(name);
     private static void Require(bool condition, string text)

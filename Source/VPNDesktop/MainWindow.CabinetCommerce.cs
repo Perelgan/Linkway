@@ -13,7 +13,6 @@ public partial class MainWindow
 {
     private CabinetApi.Plan[] cabinetPlans = [];
     private bool cabinetCommerceLoaded;
-    private bool? pendingCabinetAutopay;
     private long? cabinetBalance;
     private DateTimeOffset nextCabinetPaymentRefresh;
     private CabinetApi.Plan? CabinetSelectedPlan => CabinetPlansList?.SelectedItem as CabinetApi.Plan;
@@ -63,10 +62,9 @@ public partial class MainWindow
         CabinetTopUpForm.IsEnabled = writable;
         CabinetTopUpButton.IsEnabled = writable && CabinetPaymentMethod.SelectedItem is CabinetApi.PaymentMethod;
         CabinetPlansList.IsEnabled = idle && signedIn;
+        CabinetPlansList.Tag = writable;
         CabinetUsePlanButton.IsEnabled = idle && signedIn && profilesReadable && !backgroundUnavailable && plan?.CanConnect == true;
         CabinetRenewButton.IsEnabled = writable && plan is { IsDaily: false, RequiresTariffSelection: false };
-        CabinetAutopayToggle.IsEnabled = writable && plan is { IsDaily: false, IsTrial: false, RequiresTariffSelection: false };
-        CabinetAutopayToggle.IsChecked = pendingCabinetAutopay ?? plan?.AutopayEnabled == true;
         CabinetPauseButton.Visibility = plan?.IsDaily == true ? Visibility.Visible : Visibility.Collapsed;
         CabinetPauseButton.IsEnabled = writable && plan?.IsDaily == true;
         CabinetPauseButton.Content = plan?.IsDailyPaused == true ? "Возобновить…" : "Приостановить…";
@@ -469,13 +467,14 @@ public partial class MainWindow
 
     private async void ToggleCabinetAutopay(object sender, RoutedEventArgs e)
     {
-        if (busy || closing || CabinetSelectedPlan is not { } selected)
+        if (sender is not CheckBox { DataContext: CabinetApi.Plan selected } toggle)
+            return;
+        if (busy || closing || !CabinetMutationAllowed || !selected.CanManageAutopay)
         {
-            UpdateCabinetCommerceControls(!busy && !closing, cabinetSession is not null);
+            toggle.SetCurrentValue(CheckBox.IsCheckedProperty, selected.AutopayEnabled);
             return;
         }
-        bool enabled = CabinetAutopayToggle.IsChecked == true;
-        pendingCabinetAutopay = enabled;
+        bool enabled = toggle.IsChecked == true;
         try
         {
             await RunCabinetAsync(async () =>
@@ -488,12 +487,14 @@ public partial class MainWindow
                         cabinetApi.SetAutopayAsync(plan.Id, enabled, token, lifetime.Token));
                 cabinetPlans = cabinetPlans.Select(p => p.Id == plan.Id ? p with { AutopayEnabled = enabled } : p).ToArray();
                 ShowCabinetPlans(new(cabinetPlans));
-                SetCabinetStatus(enabled ? "Автопродление включено." : "Автопродление выключено.");
+                SetCabinetStatus($"{plan.Title}: автопродление {(enabled ? "включено" : "выключено")}.");
             });
         }
         finally
         {
-            pendingCabinetAutopay = null;
+            if (toggle.DataContext is CabinetApi.Plan row && row.Id == selected.Id)
+                toggle.SetCurrentValue(CheckBox.IsCheckedProperty,
+                    cabinetPlans.FirstOrDefault(p => p.Id == selected.Id)?.AutopayEnabled ?? selected.AutopayEnabled);
             UpdateCabinetCommerceControls(!busy && !closing, cabinetSession is not null);
         }
     }

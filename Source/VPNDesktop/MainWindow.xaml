@@ -418,18 +418,47 @@
                                         AutomationProperties.Name="Подписки аккаунта">
                                         <ListBox.ItemTemplate>
                                             <DataTemplate>
-                                                <StackPanel Margin="4,6">
-                                                    <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
-                                                    <TextBlock Text="{Binding Summary}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,5,0,0"/>
-                                                </StackPanel>
+                                                <Grid Margin="4,6">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <StackPanel>
+                                                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold" TextWrapping="Wrap"/>
+                                                        <TextBlock Text="{Binding Summary}" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,5,0,0"/>
+                                                    </StackPanel>
+                                                    <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                                                        <TextBlock Text="Автопродление" FontSize="12" Foreground="{DynamicResource Muted}" HorizontalAlignment="Center"/>
+                                                        <CheckBox x:Name="PlanAutopayToggle" IsChecked="{Binding AutopayEnabled, Mode=OneWay}"
+                                                            Click="ToggleCabinetAutopay" HorizontalAlignment="Center"
+                                                            ToolTipService.ShowOnDisabled="True"
+                                                            AutomationProperties.Name="{Binding Title, StringFormat='Автопродление тарифа {0}'}">
+                                                            <CheckBox.Style>
+                                                                <Style TargetType="CheckBox" BasedOn="{StaticResource SettingToggle}">
+                                                                    <Setter Property="IsEnabled" Value="False"/>
+                                                                    <Setter Property="ToolTip" Value="Автопродление этого тарифа"/>
+                                                                    <Style.Triggers>
+                                                                        <MultiDataTrigger>
+                                                                            <MultiDataTrigger.Conditions>
+                                                                                <Condition Binding="{Binding CanManageAutopay}" Value="True"/>
+                                                                                <Condition Binding="{Binding Tag, RelativeSource={RelativeSource AncestorType=ListBox}}" Value="True"/>
+                                                                            </MultiDataTrigger.Conditions>
+                                                                            <Setter Property="IsEnabled" Value="True"/>
+                                                                        </MultiDataTrigger>
+                                                                        <DataTrigger Binding="{Binding CanManageAutopay}" Value="False">
+                                                                            <Setter Property="ToolTip" Value="Для пробных и суточных тарифов этот способ автопродления недоступен."/>
+                                                                        </DataTrigger>
+                                                                    </Style.Triggers>
+                                                                </Style>
+                                                            </CheckBox.Style>
+                                                        </CheckBox>
+                                                    </StackPanel>
+                                                </Grid>
                                             </DataTemplate>
                                         </ListBox.ItemTemplate>
                                     </ListBox>
                                     <WrapPanel Margin="0,12,0,0">
                                         <Button x:Name="CabinetRenewButton" Content="Продлить…" Click="RenewCabinetPlan" Margin="0,0,6,6"/>
-                                        <CheckBox x:Name="CabinetAutopayToggle" Content="Автопродление" Style="{StaticResource SettingToggle}"
-                                            Click="ToggleCabinetAutopay" Margin="0,0,6,6" VerticalAlignment="Center"
-                                            AutomationProperties.Name="Автопродление выбранного тарифа"/>
                                         <Button x:Name="CabinetPauseButton" Content="Приостановить" Click="PauseCabinetPlan" Margin="0,0,6,6"/>
                                     </WrapPanel>
                                 </StackPanel>
