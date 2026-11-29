@@ -149,6 +149,7 @@ public partial class MainWindow : Window
     {
         returnAfterDashboardImport = true;
         ProfilesNav.IsChecked = true;
+        ImportSourceSection.IsExpanded = true;
         SourceBox.Focus();
     }
 

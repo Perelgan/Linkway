@@ -67,6 +67,8 @@ internal static class UiSmoke
                 if (((StackPanel)diagnostics.Content).Children.OfType<Path>().Single().Stroke is null)
                     throw new InvalidOperationException("The diagnostic navigation icon has no stroke.");
                 VerifySettingsLayout(window);
+                VerifyPageSections(window);
+                VerifySectionPersistence(window);
                 VerifySettingsMotion(window);
                 VerifyDnsEditors(window);
                 if (screenshotDirectory is not null)
@@ -135,6 +137,79 @@ internal static class UiSmoke
         foreach (var section in sections)
             section.IsExpanded = section.Name is "ConnectionSection" or "AppearanceSection";
         Render(layout);
+    }
+
+    private static void VerifyPageSections(MainWindow window)
+    {
+        var layout = (FrameworkElement)window.Content;
+        foreach (bool light in new[] { false, true })
+        foreach (var (page, count) in new[] { ("Profiles", 2), ("Cabinet", 2), ("Diagnostics", 6) })
+        {
+            window.ApplyTheme(light);
+            ((RadioButton)window.FindName(page + "Nav")).IsChecked = true;
+            var columns = (SettingsColumns)window.FindName(page + "Sections");
+            var sections = columns.Children.OfType<Expander>().ToArray();
+            if (sections.Length != count)
+                throw new InvalidOperationException($"{page} lost a collapsible section.");
+            Render(layout);
+            if (sections[1].TranslatePoint(new Point(), columns).X <= sections[0].ActualWidth)
+                throw new InvalidOperationException($"{page} must use two columns at normal width.");
+            var button = (Button)window.FindName("Toggle" + page + "SectionsButton");
+            var peer = new System.Windows.Automation.Peers.ButtonAutomationPeer(button);
+            var invoke = (System.Windows.Automation.Provider.IInvokeProvider)peer.GetPattern(System.Windows.Automation.Peers.PatternInterface.Invoke);
+            invoke.Invoke();
+            PumpUi(20);
+            Render(layout);
+            if (sections.Any(section => section.IsExpanded) || !Equals(button.Content, "Развернуть все"))
+                throw new InvalidOperationException($"{page} did not collapse all sections.");
+            invoke.Invoke();
+            PumpUi(20);
+            if (sections.Any(section => !section.IsExpanded))
+                throw new InvalidOperationException($"{page} did not expand all sections.");
+            layout.Measure(new Size(790, 765));
+            layout.Arrange(new Rect(0, 0, 790, 765));
+            layout.UpdateLayout();
+            if (Math.Abs(sections[1].TranslatePoint(new Point(), columns).X) > 1)
+                throw new InvalidOperationException($"{page} must stack in a narrow window.");
+        }
+        ((Expander)window.FindName("JournalSection")).IsExpanded = false;
+        ((Expander)window.FindName("HistorySection")).IsExpanded = false;
+    }
+
+    private static void VerifySectionPersistence(MainWindow window)
+    {
+        var defaults = window.CaptureSectionStates();
+        var mixed = defaults.Select((pair, index) => (pair.Key, Expanded: index % 2 == 0))
+            .ToDictionary(pair => pair.Key, pair => pair.Expanded);
+        mixed["AdvancedNetworkSettings"] = true;
+        mixed["NetworkSettings"] = false;
+        window.RestoreSectionStates(mixed);
+        string fixture = System.IO.Path.Combine(AppContext.BaseDirectory, $"section-states-{Guid.NewGuid():N}.json");
+        MainWindow? restarted = null;
+        try
+        {
+            new ClientSettings(Tun: true, DirectLan: true) { ExpandedSections = window.CaptureSectionStates() }.Save(fixture);
+            var loaded = ClientSettings.Load(fixture);
+            if (!loaded.Tun || !loaded.DirectLan)
+                throw new InvalidOperationException("Saving section states changed connection preferences.");
+            restarted = new MainWindow(preview: true);
+            restarted.RestoreSectionStates(loaded.ExpandedSections);
+            var restored = restarted.CaptureSectionStates();
+            if (mixed.Count != restored.Count || mixed.Any(pair => !restored.TryGetValue(pair.Key, out bool state) || state != pair.Value))
+                throw new InvalidOperationException("Section states did not survive saving and reopening the window.");
+            // Old settings files and unknown/removed section names preserve current defaults.
+            new ClientSettings().Save(fixture);
+            restarted.RestoreSectionStates(ClientSettings.Load(fixture).ExpandedSections);
+            restarted.RestoreSectionStates(new Dictionary<string, bool> { ["RemovedSection"] = true });
+            if (restored.Any(pair => restarted.CaptureSectionStates()[pair.Key] != pair.Value))
+                throw new InvalidOperationException("Missing section preferences must preserve defaults.");
+        }
+        finally
+        {
+            restarted?.Close();
+            System.IO.File.Delete(fixture);
+            window.RestoreSectionStates(defaults);
+        }
     }
 
     private static void VerifySettingsMotion(MainWindow window)

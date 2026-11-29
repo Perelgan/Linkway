@@ -11,6 +11,7 @@ public partial class MainWindow
     private static readonly UpdateVersion FirstBackgroundRelease = UpdateVersion.Parse("1.4.0-beta.17")!;
     private ClientSettings clientSettings = new();
     private bool settingsInitialized;
+    private bool changingSections;
     private GitHubRelease[] cachedBuilds = [];
     private CancellationTokenSource? buildListRequest;
     private string? pendingUpdate;
@@ -33,20 +34,83 @@ public partial class MainWindow
 
     private GitHubRelease? SelectedUpdate => (UpdateBuilds.SelectedItem as UpdateBuildChoice)?.Release;
 
-    private void ToggleSettingsSections(object sender, RoutedEventArgs e)
+    private IEnumerable<(SettingsColumns Columns, Button Button)> SectionPages()
     {
-        var sections = SettingsSections.Children.OfType<Expander>().ToArray();
-        bool expand = !sections.Any(section => section.IsExpanded);
-        foreach (var section in sections)
-            section.IsExpanded = expand;
+        foreach (var pair in new[]
+        {
+            (SettingsSections, ToggleSettingsSectionsButton), (ProfilesSections, ToggleProfilesSectionsButton),
+            (CabinetSections, ToggleCabinetSectionsButton), (DiagnosticsSections, ToggleDiagnosticsSectionsButton)
+        })
+            if (pair.Item1 is not null && pair.Item2 is not null)
+                yield return pair;
     }
 
-    private void SettingsSectionChanged(object sender, RoutedEventArgs e)
+    private IEnumerable<Expander> PageSections() => SectionPages()
+        .SelectMany(page => page.Columns.Children.OfType<Expander>())
+        .Concat(AdvancedNetworkSettings is null ? [] : new[] { AdvancedNetworkSettings });
+
+    internal Dictionary<string, bool> CaptureSectionStates() => PageSections()
+        .ToDictionary(section => section.Name, section => section.IsExpanded, StringComparer.Ordinal);
+
+    internal void RestoreSectionStates(IReadOnlyDictionary<string, bool>? states)
     {
-        if (SettingsSections is null || ToggleSettingsSectionsButton is null)
+        changingSections = true;
+        try
+        {
+            foreach (var section in PageSections())
+                if (states is not null && states.TryGetValue(section.Name, out bool expanded))
+                    section.IsExpanded = expanded;
+        }
+        finally { changingSections = false; }
+        UpdateSectionButtons();
+    }
+
+    private void UpdateSectionButtons()
+    {
+        foreach (var page in SectionPages())
+            page.Button.Content = page.Columns.Children.OfType<Expander>().Any(section => section.IsExpanded)
+                ? "Свернуть все" : "Развернуть все";
+    }
+
+    private void SaveSectionStates()
+    {
+        if (!settingsInitialized || changingSections)
             return;
-        ToggleSettingsSectionsButton.Content = SettingsSections.Children.OfType<Expander>().Any(section => section.IsExpanded)
-            ? "Свернуть все" : "Развернуть все";
+        var updated = clientSettings with { ExpandedSections = CaptureSectionStates() };
+        try
+        {
+            updated.Save();
+            clientSettings = updated;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or System.Security.Cryptography.CryptographicException)
+        {
+            Message.Text = "Не удалось сохранить состояние разделов.";
+        }
+    }
+
+    private void TogglePageSections(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: SettingsColumns columns })
+            return;
+        var sections = columns.Children.OfType<Expander>().ToArray();
+        bool expand = !sections.Any(section => section.IsExpanded);
+        changingSections = true;
+        try
+        {
+            foreach (var section in sections)
+                section.IsExpanded = expand;
+        }
+        finally { changingSections = false; }
+        UpdateSectionButtons();
+        SaveSectionStates();
+    }
+
+    private void PageSectionChanged(object sender, RoutedEventArgs e)
+    {
+        if (!ReferenceEquals(sender, e.OriginalSource))
+            return;
+        UpdateSectionButtons();
+        SaveSectionStates();
         e.Handled = true;
     }
 
@@ -78,6 +142,7 @@ public partial class MainWindow
         ApplyTheme(clientSettings.LightTheme);
         UpdateAtStartup.IsChecked = clientSettings.CheckUpdatesAtStartup;
         UpdateInterval.SelectedIndex = Math.Max(0, Array.IndexOf(UpdateHours, clientSettings.UpdateIntervalHours));
+        RestoreSectionStates(clientSettings.ExpandedSections);
         settingsInitialized = true;
     }
 

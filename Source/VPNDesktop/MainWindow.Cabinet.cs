@@ -40,7 +40,10 @@ public partial class MainWindow
         CabinetLoginForm.Visibility = signedIn ? Visibility.Collapsed : Visibility.Visible;
         CabinetAccountActions.Visibility = signedIn ? Visibility.Visible : Visibility.Collapsed;
         CabinetLoginForm.IsEnabled = idle && !connected && profilesReadable;
-        SyncCabinetButton.IsEnabled = idle && profilesReadable;
+        SyncCabinetButton.IsEnabled = signedIn && idle && profilesReadable;
+        CabinetSubscriptionsNote.Text = signedIn
+            ? "Подписки аккаунта загружаются автоматически. Обновите их, чтобы получить свежий список серверов."
+            : "Войдите в аккаунт, чтобы загрузить свои подписки.";
         SignOutCabinetButton.IsEnabled = idle;
         CancelTelegramLoginButton.Visibility = telegramLogin is null ? Visibility.Collapsed : Visibility.Visible;
         CancelTelegramLoginButton.IsEnabled = telegramLogin is { IsCancellationRequested: false } && !closing;

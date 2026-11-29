@@ -18,13 +18,16 @@ internal sealed record ClientSettings(bool Tun = false, bool DirectLan = false, 
     public CoreKind Core { get; init; }
     public bool CheckUpdatesAtStartup { get; init; }
     public int UpdateIntervalHours { get; init; }
+    public Dictionary<string, bool>? ExpandedSections { get; init; }
 
 
-    public static ClientSettings Load()
+    public static ClientSettings Load() => Load(PathName);
+
+    internal static ClientSettings Load(string path)
     {
-        if (!File.Exists(PathName))
+        if (!File.Exists(path))
             return new();
-        var settings = JsonSerializer.Deserialize<ClientSettings>(File.ReadAllText(PathName)) ?? new();
+        var settings = JsonSerializer.Deserialize<ClientSettings>(File.ReadAllText(path)) ?? new();
         if (settings.ProtectedNetwork is not { } encrypted)
             return settings;
         byte[] clear = ProtectedData.Unprotect(Convert.FromBase64String(encrypted), null, DataProtectionScope.CurrentUser);
@@ -32,7 +35,9 @@ internal sealed record ClientSettings(bool Tun = false, bool DirectLan = false, 
         finally { CryptographicOperations.ZeroMemory(clear); }
     }
 
-    public void Save()
+    public void Save() => Save(PathName);
+
+    internal void Save(string path)
     {
         string? encrypted = null;
         if (Network is not null)
@@ -41,7 +46,7 @@ internal sealed record ClientSettings(bool Tun = false, bool DirectLan = false, 
             try { encrypted = Convert.ToBase64String(ProtectedData.Protect(clear, null, DataProtectionScope.CurrentUser)); }
             finally { CryptographicOperations.ZeroMemory(clear); }
         }
-        File.WriteAllText(PathName + ".new", JsonSerializer.Serialize(this with { ProtectedNetwork = encrypted }));
-        File.Move(PathName + ".new", PathName, true);
+        File.WriteAllText(path + ".new", JsonSerializer.Serialize(this with { ProtectedNetwork = encrypted }));
+        File.Move(path + ".new", path, true);
     }
 }

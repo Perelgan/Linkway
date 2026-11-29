@@ -256,78 +256,99 @@
                     </StackPanel>
 
                     <StackPanel x:Name="ProfilesPage" Visibility="Collapsed" AutomationProperties.Name="Страница источников">
-                        <TextBlock Style="{StaticResource PageTitle}" Text="Источники"/>
+                        <DockPanel Margin="0,0,0,20">
+                            <Button x:Name="ToggleProfilesSectionsButton" DockPanel.Dock="Right" Content="Свернуть все" Tag="{Binding ElementName=ProfilesSections}"
+                                Style="{StaticResource RowAction}" Click="TogglePageSections" VerticalAlignment="Center"/>
+                            <TextBlock Style="{StaticResource PageTitle}" Text="Источники" Margin="0"/>
+                        </DockPanel>
                         <TextBlock x:Name="ProfilesLocked" Visibility="Collapsed" Foreground="{DynamicResource Muted}"
-                                   Text="Чтобы изменить источники, сначала отключите VPN." TextWrapping="Wrap" Margin="0,0,0,13"/>
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="*"/>
-                                <ColumnDefinition Width="14"/>
-                                <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <Border Style="{StaticResource Card}">
+                            Text="Чтобы изменить источники, сначала отключите VPN." TextWrapping="Wrap" Margin="0,0,0,13"/>
+                        <local:SettingsColumns x:Name="ProfilesSections">
+                            <Expander x:Name="SourcesSection" Style="{StaticResource SettingsSection}"
+                                Header="Ключи и подписки" Tag="Добавленные источники" IsExpanded="True"
+                                Expanded="PageSectionChanged" Collapsed="PageSectionChanged">
                                 <StackPanel>
-                                    <TextBlock Style="{StaticResource SectionTitle}" Text="Ключи и подписки"/>
                                     <ListBox x:Name="ProfilesList" DisplayMemberPath="Name" SelectionChanged="ProfileChanged"
-                                             Style="{StaticResource DarkList}" ItemContainerStyle="{StaticResource ChoiceItem}"
-                                             Height="155" AutomationProperties.Name="Добавленные ключи и подписки"/>
+                                        Style="{StaticResource DarkList}" ItemContainerStyle="{StaticResource ChoiceItem}"
+                                        Height="155" AutomationProperties.Name="Добавленные ключи и подписки"/>
                                     <TextBlock x:Name="ProfileInfo" Text="Источников пока нет."
-                                               Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,11,0,12"/>
+                                        Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,11,0,12"/>
                                     <WrapPanel>
                                         <Button x:Name="RefreshButton" Content="Обновить" Click="RefreshProfile" Margin="0,0,7,6"/>
                                         <Button x:Name="RemoveButton" Content="Удалить" Click="RemoveProfile" Margin="0,0,0,6"/>
                                     </WrapPanel>
                                 </StackPanel>
-                            </Border>
-                            <Border Grid.Column="2" Style="{StaticResource Card}">
+                            </Expander>
+                            <Expander x:Name="ImportSourceSection" Style="{StaticResource SettingsSection}"
+                                Header="Добавить источник" Tag="Ключ или ссылка на подписку" IsExpanded="True"
+                                Expanded="PageSectionChanged" Collapsed="PageSectionChanged">
                                 <StackPanel>
-                                    <TextBlock Style="{StaticResource SectionTitle}" Text="Добавить источник"/>
                                     <TextBlock Style="{StaticResource Label}" Text="Ключ или URL подписки"/>
                                     <PasswordBox x:Name="SourceBox" MaxLength="65536" AutomationProperties.Name="Ключ или URL подписки"
-                                                 Margin="0,0,0,13"/>
+                                        Margin="0,0,0,13"/>
                                     <TextBlock Style="{StaticResource Label}" Text="Название (необязательно)"/>
                                     <TextBox x:Name="NameBox" MaxLength="100" AutomationProperties.Name="Название источника"/>
                                     <Button x:Name="ImportButton" Content="Добавить" Click="ImportProfile"
-                                            HorizontalAlignment="Left" Margin="0,15,0,0" Style="{StaticResource PrimaryButton}"/>
+                                        HorizontalAlignment="Left" Margin="0,15,0,0" Style="{StaticResource PrimaryButton}"/>
                                 </StackPanel>
-                            </Border>
-                        </Grid>
+                            </Expander>
+                        </local:SettingsColumns>
                     </StackPanel>
-
                     <StackPanel x:Name="CabinetPage" Visibility="Collapsed" AutomationProperties.Name="Страница аккаунта">
-                        <TextBlock Style="{StaticResource PageTitle}" Text="Аккаунт"/>
-                        <Border Style="{StaticResource Card}" MaxWidth="530" HorizontalAlignment="Stretch">
-                            <StackPanel>
-                                <StackPanel x:Name="CabinetLoginForm">
-                                    <TextBlock Style="{StaticResource SectionTitle}" Text="Вход в Peregar vpn Cabinet"/>
-                                    <TextBlock Style="{StaticResource Label}" Text="Email"/>
-                                    <TextBox x:Name="CabinetEmailBox" MaxLength="254"
-                                             AutomationProperties.Name="Email" Margin="0,0,0,14"/>
-                                    <TextBlock Style="{StaticResource Label}" Text="Пароль"/>
-                                    <PasswordBox x:Name="CabinetPasswordBox" MaxLength="128"
-                                                 AutomationProperties.Name="Пароль" KeyDown="CabinetPasswordKeyDown"/>
-                                    <WrapPanel Margin="0,15,0,0">
-                                        <Button Content="Войти" Style="{StaticResource PrimaryButton}"
+                        <DockPanel Margin="0,0,0,20">
+                            <Button x:Name="ToggleCabinetSectionsButton" DockPanel.Dock="Right" Content="Свернуть все" Tag="{Binding ElementName=CabinetSections}"
+                                Style="{StaticResource RowAction}" Click="TogglePageSections" VerticalAlignment="Center"/>
+                            <TextBlock Style="{StaticResource PageTitle}" Text="Аккаунт" Margin="0"/>
+                        </DockPanel>
+                        <TextBlock x:Name="CabinetStatus" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"
+                            AutomationProperties.LiveSetting="Polite" Margin="0,0,0,14">
+                            <TextBlock.Style>
+                                <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                                    <Style.Triggers>
+                                        <Trigger Property="Text" Value=""><Setter Property="Visibility" Value="Collapsed"/></Trigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </TextBlock.Style>
+                        </TextBlock>
+                        <local:SettingsColumns x:Name="CabinetSections">
+                            <Expander x:Name="AccountSection" Style="{StaticResource SettingsSection}" Header="Вход и профиль"
+                                Tag="Email и Telegram" IsExpanded="True" Expanded="PageSectionChanged" Collapsed="PageSectionChanged">
+                                <StackPanel>
+                                    <StackPanel x:Name="CabinetLoginForm">
+                                        <TextBlock Text="Peregar vpn Cabinet" Foreground="{DynamicResource Muted}" Margin="0,0,0,14"/>
+                                        <TextBlock Style="{StaticResource Label}" Text="Email"/>
+                                        <TextBox x:Name="CabinetEmailBox" MaxLength="254"
+                                            AutomationProperties.Name="Email" Margin="0,0,0,14"/>
+                                        <TextBlock Style="{StaticResource Label}" Text="Пароль"/>
+                                        <PasswordBox x:Name="CabinetPasswordBox" MaxLength="128"
+                                            AutomationProperties.Name="Пароль" KeyDown="CabinetPasswordKeyDown"/>
+                                        <WrapPanel Margin="0,15,0,0">
+                                            <Button Content="Войти" Style="{StaticResource PrimaryButton}"
                                                 Click="LoginCabinetEmail" Margin="0,0,7,6"/>
-                                        <Button Content="Войти через Telegram" Click="LoginCabinetTelegram" Margin="0,0,0,6"/>
-                                    </WrapPanel>
-                                </StackPanel>
-                                <StackPanel x:Name="CabinetAccountActions" Visibility="Collapsed">
-                                    <TextBlock x:Name="CabinetAccountName" Style="{StaticResource SectionTitle}" TextWrapping="Wrap"/>
-                                    <WrapPanel>
-                                        <Button x:Name="SyncCabinetButton" Content="Обновить подписки"
-                                                Click="RefreshCabinet" Margin="0,0,7,6"/>
-                                        <Button x:Name="SignOutCabinetButton" Content="Выйти" Click="SignOutCabinet" Margin="0,0,0,6"/>
-                                    </WrapPanel>
-                                </StackPanel>
-                                <Button x:Name="CancelTelegramLoginButton" Content="Отменить вход"
+                                            <Button Content="Войти через Telegram" Click="LoginCabinetTelegram" Margin="0,0,0,6"/>
+                                        </WrapPanel>
+                                    </StackPanel>
+                                    <StackPanel x:Name="CabinetAccountActions" Visibility="Collapsed">
+                                        <TextBlock x:Name="CabinetAccountName" Style="{StaticResource SectionTitle}" TextWrapping="Wrap"/>
+                                        <WrapPanel>
+                                            <Button x:Name="SignOutCabinetButton" Content="Выйти" Click="SignOutCabinet" Margin="0,0,0,6"/>
+                                        </WrapPanel>
+                                    </StackPanel>
+                                    <Button x:Name="CancelTelegramLoginButton" Content="Отменить вход"
                                         Click="CancelTelegramLogin" Visibility="Collapsed" HorizontalAlignment="Left"/>
-                                <TextBlock x:Name="CabinetStatus" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"
-                                           AutomationProperties.LiveSetting="Polite" Margin="0,10,0,0"/>
-                            </StackPanel>
-                        </Border>
+                                </StackPanel>
+                            </Expander>
+                            <Expander x:Name="AccountSubscriptionsSection" Style="{StaticResource SettingsSection}" Header="Подписки аккаунта"
+                                Tag="Синхронизация источников" IsExpanded="True" Expanded="PageSectionChanged" Collapsed="PageSectionChanged">
+                                <StackPanel>
+                                    <TextBlock x:Name="CabinetSubscriptionsNote" Text="Войдите в аккаунт, чтобы загрузить свои подписки."
+                                        TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,0,0,16"/>
+                                    <Button x:Name="SyncCabinetButton" Content="Обновить подписки"
+                                        Click="RefreshCabinet" Margin="0" HorizontalAlignment="Left" IsEnabled="False"/>
+                                </StackPanel>
+                            </Expander>
+                        </local:SettingsColumns>
                     </StackPanel>
-
                     <StackPanel x:Name="RoutingPage" Visibility="Collapsed" AutomationProperties.Name="Страница маршрутизации">
                         <TextBlock Style="{StaticResource PageTitle}" Text="Маршрутизация"/>
                         <StackPanel x:Name="RoutingEditor">
@@ -535,129 +556,138 @@
                     </StackPanel>
 
                     <StackPanel x:Name="DiagnosticsPage" Visibility="Collapsed" AutomationProperties.Name="Страница диагностики">
-                        <TextBlock Style="{StaticResource PageTitle}" Text="Диагностика"/>
-                        <Border Style="{StaticResource Card}" Margin="0,0,0,16">
-                            <StackPanel>
-                                <TextBlock Style="{StaticResource SectionTitle}" Text="Проверка маршрута"/>
-                                <TextBlock Text="Проверяет TCP-маршрут через прокси Mihomo. Правила для конкретного приложения могут дать другой результат."
-                                           Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,0,0,12"/>
-                                <DockPanel Margin="0,0,0,12">
-                                    <Button x:Name="ProbeRouteButton" DockPanel.Dock="Right" Content="Проверить маршрут"
-                                            Click="RunRouteProbe" Margin="8,0,0,0"/>
-                                    <TextBox x:Name="ProbeRouteInput" AutomationProperties.Name="Домен, IP-адрес или URL"
-                                             ToolTip="Домен, IP-адрес или URL" MaxLength="2048" KeyDown="ProbeRouteKeyDown"/>
-                                </DockPanel>
-                                <TextBlock x:Name="ProbeRouteOutput" Text="Введите домен, IP-адрес или URL."
-                                           AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{StaticResource Card}" Margin="0,0,0,16">
-                            <StackPanel>
-                                <TextBlock Style="{StaticResource SectionTitle}" Text="Сеть"/>
-                                <WrapPanel Margin="0,0,0,12">
-                                    <Button Content="Проверить соединение" Click="RunDiagnostics" Margin="0,0,8,0"/>
-                                    <Button Content="Экспорт отчёта" Click="ExportDiagnostics"/>
-                                </WrapPanel>
-                                <TextBlock x:Name="DiagnosticResults" Text="Проверка ещё не запускалась." TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{StaticResource Card}" Margin="0,0,0,16">
-                            <StackPanel>
-                                <TextBlock Style="{StaticResource SectionTitle}" Text="Трафик за сеанс"/>
-                                <TextBlock x:Name="SessionTraffic" Text="↓ 0 Б   ↑ 0 Б" Margin="0,0,0,14"
-                                           FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource Accent}"/>
-                                <Grid>
-                                    <Grid.ColumnDefinitions><ColumnDefinition/><ColumnDefinition/></Grid.ColumnDefinitions>
-                                    <StackPanel Margin="0,0,8,0">
-                                        <TextBlock Style="{StaticResource Label}" Text="По приложениям"/>
-                                        <TextBlock x:Name="AppTrafficEmpty" Text="Пока нет данных" Foreground="{DynamicResource Muted}" Margin="0,5,0,0"/>
-                                        <ListBox x:Name="AppTrafficList" Style="{StaticResource RouteList}" ItemContainerStyle="{StaticResource RouteRow}"
-                                                 MaxHeight="280" AutomationProperties.Name="Трафик по приложениям">
-                                            <ListBox.ItemTemplate>
-                                                <DataTemplate>
-                                                    <Grid ToolTip="{Binding Details}">
-                                                        <Grid.ColumnDefinitions>
-                                                            <ColumnDefinition Width="Auto"/>
-                                                            <ColumnDefinition Width="*"/>
-                                                            <ColumnDefinition Width="Auto"/>
-                                                        </Grid.ColumnDefinitions>
-                                                        <Border Width="34" Height="34" Margin="0,0,9,0" CornerRadius="8"
-                                                                Background="{DynamicResource Hover}" VerticalAlignment="Center">
-                                                            <Grid>
-                                                                <Path x:Name="FallbackAppIcon" Style="{StaticResource IconPath}"
-                                                                      Data="{StaticResource LucideDashboard}" Stroke="{DynamicResource Accent}" Visibility="Collapsed"/>
-                                                                <Image Source="{Binding Icon}" Width="24" Height="24" RenderOptions.BitmapScalingMode="HighQuality"/>
-                                                            </Grid>
-                                                        </Border>
-                                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                            <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
-                                                            <TextBlock Text="{Binding Amount}" TextWrapping="Wrap" Margin="0,2,0,0" FontSize="{StaticResource CaptionSize}"
-                                                                       Foreground="{DynamicResource Muted}"/>
-                                                        </StackPanel>
-                                                        <Button x:Name="AppTrafficAddRule" Grid.Column="2" Click="AddRuleFromTraffic"
-                                                                Style="{StaticResource RowAction}" Margin="6,0,0,0" VerticalAlignment="Center"
-                                                                ToolTip="Создать правило для приложения" AutomationProperties.Name="Создать правило для приложения">
-                                                            <Path Style="{StaticResource IconPath}" Data="{StaticResource LucidePlus}" Width="14" Height="14"/>
-                                                        </Button>
-                                                    </Grid>
-                                                    <DataTemplate.Triggers>
-                                                        <DataTrigger Binding="{Binding Icon}" Value="{x:Null}">
-                                                            <Setter TargetName="FallbackAppIcon" Property="Visibility" Value="Visible"/>
-                                                        </DataTrigger>
-                                                        <DataTrigger Binding="{Binding CanCreateRule}" Value="False">
-                                                            <Setter TargetName="AppTrafficAddRule" Property="Visibility" Value="Collapsed"/>
-                                                        </DataTrigger>
-                                                    </DataTemplate.Triggers>
-                                                </DataTemplate>
-                                            </ListBox.ItemTemplate>
-                                        </ListBox>
+                        <DockPanel Margin="0,0,0,20">
+                            <Button x:Name="ToggleDiagnosticsSectionsButton" DockPanel.Dock="Right" Content="Свернуть все" Tag="{Binding ElementName=DiagnosticsSections}"
+                                Style="{StaticResource RowAction}" Click="TogglePageSections" VerticalAlignment="Center"/>
+                            <TextBlock Style="{StaticResource PageTitle}" Text="Диагностика" Margin="0"/>
+                        </DockPanel>
+                        <StackPanel Orientation="Horizontal" Margin="0,0,0,18">
+                            <TextBlock Text="Трафик за сеанс" Foreground="{DynamicResource Muted}" VerticalAlignment="Center" Margin="0,0,14,0"/>
+                            <TextBlock x:Name="SessionTraffic" Text="↓ 0 Б   ↑ 0 Б" FontSize="18" FontWeight="SemiBold" Foreground="{DynamicResource Accent}"/>
+                        </StackPanel>
+                        <local:SettingsColumns x:Name="DiagnosticsSections">
+                            <Expander x:Name="RouteProbeSection" Style="{StaticResource SettingsSection}"
+                                Header="Проверка маршрута" Tag="Домен, IP-адрес или URL" IsExpanded="True"
+                                Expanded="PageSectionChanged" Collapsed="PageSectionChanged">
+                                <StackPanel>
+                                    <TextBlock Text="Проверяет TCP-маршрут через прокси Mihomo. Правила для конкретного приложения могут дать другой результат."
+                                        Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,0,0,12"/>
+                                    <StackPanel Margin="0,0,0,12">
+                                        <TextBox x:Name="ProbeRouteInput" AutomationProperties.Name="Домен, IP-адрес или URL"
+                                            ToolTip="Домен, IP-адрес или URL" MaxLength="2048" KeyDown="ProbeRouteKeyDown"/>
+                                        <Button x:Name="ProbeRouteButton" Content="Проверить маршрут"
+                                            Click="RunRouteProbe" HorizontalAlignment="Left" Margin="0,12,0,0"/>
                                     </StackPanel>
-                                    <StackPanel Grid.Column="1" Margin="8,0,0,0">
-                                        <TextBlock Style="{StaticResource Label}" Text="По серверам и выходам"/>
-                                        <TextBlock x:Name="ServerTrafficEmpty" Text="Пока нет данных" Foreground="{DynamicResource Muted}" Margin="0,5,0,0"/>
-                                        <ListBox x:Name="ServerTrafficList" Style="{StaticResource RouteList}" ItemContainerStyle="{StaticResource RouteRow}"
-                                                 MaxHeight="280" AutomationProperties.Name="Трафик по серверам и выходам">
-                                            <ListBox.ItemTemplate>
-                                                <DataTemplate>
-                                                    <DockPanel ToolTip="{Binding Details}">
-                                                        <Border DockPanel.Dock="Left" Width="34" Height="34" Margin="0,0,9,0"
-                                                                CornerRadius="8" Background="{DynamicResource Hover}" VerticalAlignment="Center">
-                                                            <Path Style="{StaticResource IconPath}" Data="{StaticResource LucideServer}"
-                                                                  Stroke="{DynamicResource Accent}"/>
-                                                        </Border>
-                                                        <StackPanel VerticalAlignment="Center">
-                                                            <ContentControl Content="{Binding Name}" ContentTemplate="{StaticResource FlaggedLabel}" FontWeight="SemiBold"/>
-                                                            <TextBlock Text="{Binding Amount}" TextWrapping="Wrap" Margin="0,2,0,0" FontSize="{StaticResource CaptionSize}"
-                                                                       Foreground="{DynamicResource Muted}"/>
-                                                        </StackPanel>
-                                                    </DockPanel>
-                                                </DataTemplate>
-                                            </ListBox.ItemTemplate>
-                                        </ListBox>
-                                    </StackPanel>
-                                </Grid>
-                                <TextBlock Margin="0,8,0,0" Text="Разбивка по приложениям зависит от данных, которые предоставляет выбранное ядро." TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{StaticResource Card}" Margin="0,0,0,16">
-                            <StackPanel>
-                                <TextBlock Style="{StaticResource SectionTitle}" Text="Журнал событий"/>
-                                <ListBox x:Name="DiagnosticJournal" Style="{StaticResource DarkList}" MaxHeight="180"/>
-                            </StackPanel>
-                        </Border>
-                        <Border Style="{StaticResource Card}">
-                            <StackPanel>
-                                <TextBlock Style="{StaticResource SectionTitle}" Text="История подключений"/>
-                                <TextBlock x:Name="HistoryStatus" Style="{StaticResource Label}" TextWrapping="Wrap"/>
-                                <ListBox x:Name="HistoryList" Style="{StaticResource DarkList}" MaxHeight="180"/>
-                            </StackPanel>
-                        </Border>
+                                    <TextBlock x:Name="ProbeRouteOutput" Text="Введите домен, IP-адрес или URL."
+                                        AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
+                                </StackPanel>
+                            </Expander>
+                            <Expander x:Name="NetworkDiagnosticsSection" Style="{StaticResource SettingsSection}"
+                                Header="Сеть" Tag="Проверка соединения и отчёт" IsExpanded="True"
+                                Expanded="PageSectionChanged" Collapsed="PageSectionChanged">
+                                <StackPanel>
+                                    <WrapPanel Margin="0,0,0,12">
+                                        <Button Content="Проверить соединение" Click="RunDiagnostics" Margin="0,0,8,0"/>
+                                        <Button Content="Экспорт отчёта" Click="ExportDiagnostics"/>
+                                    </WrapPanel>
+                                    <TextBlock x:Name="DiagnosticResults" Text="Проверка ещё не запускалась." TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
+                                </StackPanel>
+                            </Expander>
+                            <Expander x:Name="AppTrafficSection" Style="{StaticResource SettingsSection}" Header="Трафик по приложениям"
+                                Tag="Приложения и правила" IsExpanded="True" Expanded="PageSectionChanged" Collapsed="PageSectionChanged">
+                                <StackPanel>
+                                    <TextBlock x:Name="AppTrafficEmpty" Text="Пока нет данных" Foreground="{DynamicResource Muted}" Margin="0,5,0,0"/>
+                                    <ListBox x:Name="AppTrafficList" Style="{StaticResource RouteList}" ItemContainerStyle="{StaticResource RouteRow}"
+                                        MaxHeight="280" AutomationProperties.Name="Трафик по приложениям">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <Grid ToolTip="{Binding Details}">
+                                                    <Grid.ColumnDefinitions>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                        <ColumnDefinition Width="*"/>
+                                                        <ColumnDefinition Width="Auto"/>
+                                                    </Grid.ColumnDefinitions>
+                                                    <Border Width="34" Height="34" Margin="0,0,9,0" CornerRadius="8"
+                                                        Background="{DynamicResource Hover}" VerticalAlignment="Center">
+                                                        <Grid>
+                                                            <Path x:Name="FallbackAppIcon" Style="{StaticResource IconPath}"
+                                                                Data="{StaticResource LucideDashboard}" Stroke="{DynamicResource Accent}" Visibility="Collapsed"/>
+                                                            <Image Source="{Binding Icon}" Width="24" Height="24" RenderOptions.BitmapScalingMode="HighQuality"/>
+                                                        </Grid>
+                                                    </Border>
+                                                    <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                                        <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
+                                                        <TextBlock Text="{Binding Amount}" TextWrapping="Wrap" Margin="0,2,0,0" FontSize="{StaticResource CaptionSize}"
+                                                            Foreground="{DynamicResource Muted}"/>
+                                                    </StackPanel>
+                                                    <Button x:Name="AppTrafficAddRule" Grid.Column="2" Click="AddRuleFromTraffic"
+                                                        Style="{StaticResource RowAction}" Margin="6,0,0,0" VerticalAlignment="Center"
+                                                        ToolTip="Создать правило для приложения" AutomationProperties.Name="Создать правило для приложения">
+                                                        <Path Style="{StaticResource IconPath}" Data="{StaticResource LucidePlus}" Stroke="{DynamicResource Ink}" Width="14" Height="14"/>
+                                                    </Button>
+                                                </Grid>
+                                                <DataTemplate.Triggers>
+                                                    <DataTrigger Binding="{Binding Icon}" Value="{x:Null}">
+                                                        <Setter TargetName="FallbackAppIcon" Property="Visibility" Value="Visible"/>
+                                                    </DataTrigger>
+                                                    <DataTrigger Binding="{Binding CanCreateRule}" Value="False">
+                                                        <Setter TargetName="AppTrafficAddRule" Property="Visibility" Value="Collapsed"/>
+                                                    </DataTrigger>
+                                                </DataTemplate.Triggers>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                    <TextBlock Margin="0,12,0,0" Text="Разбивка по приложениям зависит от данных выбранного ядра."
+                                        TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
+                                </StackPanel>
+                            </Expander>
+                            <Expander x:Name="ServerTrafficSection" Style="{StaticResource SettingsSection}" Header="Трафик по серверам"
+                                Tag="Серверы и выходы" IsExpanded="True" Expanded="PageSectionChanged" Collapsed="PageSectionChanged">
+                                <StackPanel>
+                                    <TextBlock x:Name="ServerTrafficEmpty" Text="Пока нет данных" Foreground="{DynamicResource Muted}" Margin="0,5,0,0"/>
+                                    <ListBox x:Name="ServerTrafficList" Style="{StaticResource RouteList}" ItemContainerStyle="{StaticResource RouteRow}"
+                                        MaxHeight="280" AutomationProperties.Name="Трафик по серверам и выходам">
+                                        <ListBox.ItemTemplate>
+                                            <DataTemplate>
+                                                <DockPanel ToolTip="{Binding Details}">
+                                                    <Border DockPanel.Dock="Left" Width="34" Height="34" Margin="0,0,9,0"
+                                                        CornerRadius="8" Background="{DynamicResource Hover}" VerticalAlignment="Center">
+                                                        <Path Style="{StaticResource IconPath}" Data="{StaticResource LucideServer}"
+                                                            Stroke="{DynamicResource Accent}"/>
+                                                    </Border>
+                                                    <StackPanel VerticalAlignment="Center">
+                                                        <ContentControl Content="{Binding Name}" ContentTemplate="{StaticResource FlaggedLabel}" FontWeight="SemiBold"/>
+                                                        <TextBlock Text="{Binding Amount}" TextWrapping="Wrap" Margin="0,2,0,0" FontSize="{StaticResource CaptionSize}"
+                                                            Foreground="{DynamicResource Muted}"/>
+                                                    </StackPanel>
+                                                </DockPanel>
+                                            </DataTemplate>
+                                        </ListBox.ItemTemplate>
+                                    </ListBox>
+                                </StackPanel>
+                            </Expander>
+                            <Expander x:Name="JournalSection" Style="{StaticResource SettingsSection}"
+                                Header="Журнал событий" Tag="События подключения" IsExpanded="False"
+                                Expanded="PageSectionChanged" Collapsed="PageSectionChanged">
+                                <StackPanel>
+                                    <ListBox x:Name="DiagnosticJournal" Style="{StaticResource DarkList}" MaxHeight="180"/>
+                                </StackPanel>
+                            </Expander>
+                            <Expander x:Name="HistorySection" Style="{StaticResource SettingsSection}"
+                                Header="История подключений" Tag="Предыдущие сеансы" IsExpanded="False"
+                                Expanded="PageSectionChanged" Collapsed="PageSectionChanged">
+                                <StackPanel>
+                                    <TextBlock x:Name="HistoryStatus" Style="{StaticResource Label}" TextWrapping="Wrap"/>
+                                    <ListBox x:Name="HistoryList" Style="{StaticResource DarkList}" MaxHeight="180"/>
+                                </StackPanel>
+                            </Expander>
+                        </local:SettingsColumns>
                     </StackPanel>
 
                     <StackPanel x:Name="SettingsPage" Visibility="Collapsed" AutomationProperties.Name="Страница настроек">
                         <DockPanel Margin="0,0,0,20">
                             <Button x:Name="ToggleSettingsSectionsButton" DockPanel.Dock="Right" Content="Свернуть все"
-                                    Style="{StaticResource RowAction}" Click="ToggleSettingsSections" VerticalAlignment="Center"/>
+                                    Style="{StaticResource RowAction}" Click="TogglePageSections" Tag="{Binding ElementName=SettingsSections}" VerticalAlignment="Center"/>
                             <TextBlock Style="{StaticResource PageTitle}" Text="Настройки" Margin="0"/>
                         </DockPanel>
                         <TextBlock x:Name="SettingsLocked" Visibility="Collapsed" Foreground="{DynamicResource Muted}"
@@ -665,7 +695,7 @@
                         <local:SettingsColumns x:Name="SettingsSections">
                             <Expander x:Name="ConnectionSection" Style="{StaticResource SettingsSection}"
                                       Header="Режим подключения" Tag="Ядро и режим VPN" IsExpanded="True"
-                                      Expanded="SettingsSectionChanged" Collapsed="SettingsSectionChanged">
+                                      Expanded="PageSectionChanged" Collapsed="PageSectionChanged">
                                 <StackPanel>
                                     <TextBlock Style="{StaticResource Label}" Text="Ядро подключения"/>
                                     <ComboBox x:Name="ConnectionCore" Style="{StaticResource RoutingSelect}" SelectionChanged="ConnectionCoreChanged"
@@ -690,7 +720,7 @@
                             </Expander>
                             <Expander x:Name="AppearanceSection" Style="{StaticResource SettingsSection}"
                                       Header="Оформление" Tag="Тема и режим разработчика" IsExpanded="True"
-                                      Expanded="SettingsSectionChanged" Collapsed="SettingsSectionChanged">
+                                      Expanded="PageSectionChanged" Collapsed="PageSectionChanged">
                                 <StackPanel>
                                     <CheckBox x:Name="LightThemeToggle" Style="{StaticResource SettingToggle}" Content="Светлая тема"
                                               Checked="ThemeChanged" Unchecked="ThemeChanged"/>
@@ -700,7 +730,7 @@
                             </Expander>
                             <Expander x:Name="RoutingSection" Style="{StaticResource SettingsSection}"
                                       Header="Маршрутизация" Tag="Локальная сеть и Kill Switch" IsExpanded="False"
-                                      Expanded="SettingsSectionChanged" Collapsed="SettingsSectionChanged">
+                                      Expanded="PageSectionChanged" Collapsed="PageSectionChanged">
                                 <StackPanel>
                                     <CheckBox x:Name="BypassLan" Content="Локальная сеть напрямую"
                                               Style="{StaticResource SettingToggle}" Checked="BypassLanChanged" Unchecked="BypassLanChanged"/>
@@ -715,7 +745,7 @@
                             </Expander>
                             <Expander x:Name="StartupSection" Style="{StaticResource SettingsSection}"
                                       Header="Запуск и восстановление" Tag="Автозапуск, трей и история" IsExpanded="False"
-                                      Expanded="SettingsSectionChanged" Collapsed="SettingsSectionChanged">
+                                      Expanded="PageSectionChanged" Collapsed="PageSectionChanged">
                                 <StackPanel>
                                     <CheckBox x:Name="StartupToggle" Style="{StaticResource SettingToggle}" Content="Запускать с Windows" Margin="0,0,0,12"/>
                                     <CheckBox x:Name="StartupVpnToggle" Style="{StaticResource SettingToggle}" Content="Подключать VPN при входе в Windows" Margin="0,0,0,8"/>
@@ -733,7 +763,7 @@
                             </Expander>
                             <Expander x:Name="NetworkSettings" Style="{StaticResource SettingsSection}"
                                       Header="DNS и выбор сервера" Tag="DNS и стратегия подключения" IsExpanded="False"
-                                      Expanded="SettingsSectionChanged" Collapsed="SettingsSectionChanged">
+                                      Expanded="PageSectionChanged" Collapsed="PageSectionChanged">
                                 <StackPanel>
                                     <TextBlock x:Name="NetworkSettingsNote" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,0,0,12" Visibility="Collapsed"/>
                                     <TextBlock Style="{StaticResource Label}" Text="Серверы выбранного источника"/>
@@ -795,7 +825,7 @@
                                     <TextBlock Style="{StaticResource Label}" Text="DNS для доменов · домен=DNS"/>
                                     <TextBox x:Name="DomainResolversBox" AcceptsReturn="True" Height="82" MaxLength="8192" VerticalScrollBarVisibility="Auto" Margin="0,0,0,16"
                                              AutomationProperties.Name="Список DNS для доменов"/>
-                                    <Expander x:Name="AdvancedNetworkSettings" Header="Для продвинутых"
+                                    <Expander x:Name="AdvancedNetworkSettings" Expanded="PageSectionChanged" Collapsed="PageSectionChanged" Header="Для продвинутых"
                                               Foreground="{DynamicResource Ink}" Margin="0,0,0,12">
                                         <StackPanel Margin="0,12,0,0">
                                             <CheckBox x:Name="FakeIpToggle" Style="{StaticResource SettingToggle}" Content="Fake-IP" Margin="0,0,0,12"/>
@@ -809,7 +839,7 @@
                             </Expander>
                             <Expander x:Name="UpdatesSection" Style="{StaticResource SettingsSection}"
                                       Header="Обновления" Tag="Приложение и ядро Mihomo" IsExpanded="False"
-                                      Expanded="SettingsSectionChanged" Collapsed="SettingsSectionChanged">
+                                      Expanded="PageSectionChanged" Collapsed="PageSectionChanged">
                                 <StackPanel>
                                     <DockPanel LastChildFill="True" Margin="0,0,0,16">
                                         <Border DockPanel.Dock="Right" Padding="9,4" CornerRadius="7" Background="{DynamicResource Selected}">
