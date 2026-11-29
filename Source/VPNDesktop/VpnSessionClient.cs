@@ -43,9 +43,10 @@ internal sealed class VpnSessionClient(HostedConnection connection)
         if (alternate && HostProtocol.Exists())
         {
             var status = await StatusAsync(token);
-            if (status.Connected || status.Guard)
-                throw new IOException("Завершите фоновое подключение или снимите блокировку Kill Switch.");
-            await StopAsync(preserveGuard: false, token);
+            if (status.Connected)
+                throw new IOException("Завершите фоновое подключение.");
+            if (!status.Guard)
+                await StopAsync(preserveGuard: false, token);
         }
         await HostRuntime.EnsureAsync(token, configuration.Core);
         return await SendAsync<HostedAttachment>(new(alternate ? "start-sing-box" : "start", configuration), token, save);

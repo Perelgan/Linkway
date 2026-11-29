@@ -21,8 +21,6 @@ public partial class MainWindow
         {
             try
             {
-                if (selected == CoreKind.SingBox && TunMode.IsChecked == true)
-                    throw new IOException("Сначала выберите режим PROXY для sing-box.");
                 var updated = clientSettings with { Core = selected };
                 updated.Save();
                 clientSettings = updated;

@@ -220,7 +220,7 @@ public partial class MainWindow : Window
         RemoveButton.IsEnabled = editableProfiles && profile is { CabinetPlanId: null };
         ImportButton.IsEnabled = SourceBox.IsEnabled = NameBox.IsEnabled = editableProfiles;
         ProxyMode.IsEnabled = editable && !killSwitch && !backgroundUnavailable;
-        TunMode.IsEnabled = ProxyMode.IsEnabled && SelectedCore == CoreKind.Mihomo;
+        TunMode.IsEnabled = ProxyMode.IsEnabled;
         BypassLan.IsEnabled = idle && !backgroundUnavailable && session?.Core != CoreKind.SingBox;
         ConnectButton.Visibility = connected || hasServers ? Visibility.Visible : Visibility.Collapsed;
         ServerSelection.Visibility = hasServers ? Visibility.Visible : Visibility.Collapsed;

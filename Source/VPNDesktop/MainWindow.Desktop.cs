@@ -153,10 +153,12 @@ public partial class MainWindow
         NetworkChange.NetworkAvailabilityChanged += OnNetworkAvailabilityChanged;
         RecordEvent("Linkway запущен");
         LoadSessionHistory();
+        InitializeUpdateSchedule();
     }
 
     private void DisposeDesktopIntegration()
     {
+        updateTimer.Stop();
         SystemEvents.PowerModeChanged -= OnPowerChanged;
         NetworkChange.NetworkAddressChanged -= OnNetworkChanged;
         NetworkChange.NetworkAvailabilityChanged -= OnNetworkAvailabilityChanged;

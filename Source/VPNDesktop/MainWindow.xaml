@@ -1359,6 +1359,15 @@
                                     </Border>
                                     <TextBlock Style="{StaticResource SectionTitle}" Text="Обновления" Margin="0"/>
                                 </DockPanel>
+                                <CheckBox x:Name="UpdateAtStartup" Content="Проверять при запуске" Click="SaveUpdateSchedule"/>
+                                <TextBlock Style="{StaticResource Label}" Text="Периодическая проверка"/>
+                                <ComboBox x:Name="UpdateInterval" SelectionChanged="SaveUpdateInterval" Margin="0,0,0,12">
+                                    <ComboBoxItem Content="Выключена"/>
+                                    <ComboBoxItem Content="Каждый час"/>
+                                    <ComboBoxItem Content="Каждые 6 часов"/>
+                                    <ComboBoxItem Content="Каждые 12 часов"/>
+                                    <ComboBoxItem Content="Каждые сутки"/>
+                                </ComboBox>
                                 <TextBlock Style="{StaticResource Label}" Text="Канал обновлений"/>
                                 <UniformGrid Columns="2">
                                     <RadioButton x:Name="StableUpdates" GroupName="UpdateChannel" Style="{StaticResource ModeCard}"

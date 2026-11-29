@@ -141,16 +141,23 @@ internal sealed class VpnSessionHost(string pipeName, string runtimeDirectory, A
 
                 if (request.Command == "start-sing-box")
                 {
-                    if (config.Core != CoreKind.SingBox || guard is not null)
+                    if (config.Core != CoreKind.SingBox)
                         throw new IOException("Невозможно запустить sing-box в текущем режиме.");
+                    if (config.Tun && config.Guard)
+                        guard ??= WindowsKillSwitch.Arm(Path.Combine(runtimeDirectory, SingBoxInstallation.ExecutableName));
                     var alternate = await SingBoxSession.StartAsync(config, runtimeDirectory, token);
                     core = alternate;
                     try
                     {
-                        proxyApplied = true;
-                        enableProxy(alternate.Port);
+                        if (config.Tun)
+                            guard?.AllowTunAdapter();
+                        else
+                        {
+                            proxyApplied = true;
+                            enableProxy(alternate.Port);
+                        }
                         await ConfirmAsync(pipe, token);
-                        connection = new(config.Source, config.Node, false, alternate.Port, DateTimeOffset.Now,
+                        connection = new(config.Source, config.Node, config.Tun, alternate.Port, DateTimeOffset.Now,
                             SingBoxInstallation.Version, Core: CoreKind.SingBox);
                         return new HostedAttachment(Status(), connection);
                     }

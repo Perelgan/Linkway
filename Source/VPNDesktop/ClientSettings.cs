@@ -16,6 +16,9 @@ internal sealed record ClientSettings(bool Tun = false, bool DirectLan = false, 
 
     public string? ProtectedNetwork { get; init; }
     public CoreKind Core { get; init; }
+    public bool CheckUpdatesAtStartup { get; init; }
+    public int UpdateIntervalHours { get; init; }
+
 
     public static ClientSettings Load()
     {

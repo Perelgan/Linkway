@@ -14,14 +14,21 @@ internal static class SingBoxConfig
 
     public static string Build(HostedConfiguration config, int port, int controller, string secret)
     {
-        if (config.Tun || config.Guard)
-            throw new IOException("В этой версии sing-box работает только в режиме PROXY.");
+
         if (config.Network is { RuleSets.Length: > 0 })
             throw new IOException("Пользовательские наборы правил требуют Mihomo. Очистите их перед использованием sing-box.");
 
         var server = new RouteServer(RouteServer.SourceKey(config.Source.Restore()), config.Node);
         var proxy = ReadOutbound(config.Source.Profile.Content, config.Node);
         var rules = new List<object>();
+        if (config.Tun)
+            rules.Add(new { protocol = "dns", action = "hijack-dns" });
+        var inbounds = new List<object> { new { type = "mixed", listen = "127.0.0.1", listen_port = port } };
+        if (config.Tun)
+            inbounds.Add(new { type = "tun", interface_name = RoutingConfig.TunDevice,
+                address = new[] { "172.19.0.1/30", "fdfe:dcba:9876::1/126" },
+                auto_route = true, strict_route = true, stack = "mixed", dns_mode = "hijack" });
+        proxy["domain_resolver"] = "bootstrap";
         if (config.BypassLan)
             rules.Add(new { ip_is_private = true, outbound = Direct });
 
@@ -54,9 +61,13 @@ internal static class SingBoxConfig
         return JsonSerializer.Serialize(new
         {
             log = new { level = "warn" },
-            inbounds = new[] { new { type = "mixed", listen = "127.0.0.1", listen_port = port } },
+            inbounds,
+            dns = new { servers = new object[] {
+                new { type = "https", tag = "bootstrap", server = "1.1.1.1", path = "/dns-query" },
+                new { type = "https", tag = "remote", server = "1.1.1.1", path = "/dns-query", detour = Main }
+            }, final = "remote" },
             outbounds = new object[] { proxy, new { type = "direct", tag = Direct } },
-            route = new { rules, final, find_process = true },
+            route = new { rules, final, find_process = true, auto_detect_interface = true, default_domain_resolver = "bootstrap" },
             experimental = new { clash_api = new { external_controller = $"127.0.0.1:{controller}", secret } }
         });
 
@@ -234,3 +245,4 @@ internal static class SingBoxConfig
     private static string Field(YamlMappingNode? map, string key) => (Child(map, key) as YamlScalarNode)?.Value ?? "";
     private static IOException Unsupported() => new("Не удалось преобразовать параметры выбранного сервера для sing-box. Для этого узла выберите Mihomo.");
 }
+

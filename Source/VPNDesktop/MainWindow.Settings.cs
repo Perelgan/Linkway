@@ -59,6 +59,8 @@ public partial class MainWindow
         LightThemeToggle.IsChecked = clientSettings.LightTheme;
         DeveloperModeToggle.IsChecked = clientSettings.DeveloperMode;
         ApplyTheme(clientSettings.LightTheme);
+        UpdateAtStartup.IsChecked = clientSettings.CheckUpdatesAtStartup;
+        UpdateInterval.SelectedIndex = Math.Max(0, Array.IndexOf(UpdateHours, clientSettings.UpdateIntervalHours));
         settingsInitialized = true;
     }
 
@@ -91,7 +93,7 @@ public partial class MainWindow
         bool singBox = (session?.Core ?? SelectedCore) == CoreKind.SingBox;
         ConnectionCore.SelectedIndex = singBox ? 1 : 0;
         ConnectionCoreNote.Visibility = singBox ? Visibility.Visible : Visibility.Collapsed;
-        ConnectionCoreNote.Text = "Экспериментальный режим PROXY с ручным выбором сервера. " +
+        ConnectionCoreNote.Text = "Экспериментальные режимы PROXY и TUN с ручным выбором сервера. " +
             "Ядро скачивается при первом подключении. Правила подписки Clash и расширенные настройки DNS доступны с Mihomo.";
         KillSwitchToggle.IsEnabled = idle && !connected && !killSwitch && !backgroundUnavailable && TunMode.IsChecked == true;
         KillSwitchRelease.IsEnabled = idle && !connected && killSwitch;
@@ -209,10 +211,10 @@ public partial class MainWindow
 
     private void ShowCachedBuilds(UpdateBuildChoice? previous = null)
     {
-        var choices = cachedBuilds.Where(build => clientSettings.ExperimentalUpdates || build.Version.Prerelease is null)
+        var choices = GitHubUpdates.OrderReleases(cachedBuilds).Where(build => clientSettings.ExperimentalUpdates || build.Version.Prerelease is null)
             .Select(build => new UpdateBuildChoice(build)).ToList();
         if (choices.Count > 0)
-            choices.Insert(0, choices[0] with { Latest = true });
+            choices[0] = choices[0] with { Latest = true };
 
         UpdateBuilds.ItemsSource = choices;
         UpdateBuilds.SelectedItem = previous is { Latest: false }

@@ -55,6 +55,18 @@ internal sealed class SingBoxSession(Process process, ProcessJob job, HttpClient
                     using var version = await session.GetAsync("version", deadline.Token);
                     using var listener = new TcpClient();
                     await listener.ConnectAsync("127.0.0.1", port, deadline.Token);
+                    if (config.Tun)
+                    {
+                        for (int attempt = 0; attempt < 30; attempt++)
+                        {
+                            if (System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces().Any(adapter =>
+                                adapter.Name == RoutingConfig.TunDevice &&
+                                adapter.OperationalStatus == System.Net.NetworkInformation.OperationalStatus.Up))
+                                return session;
+                            await Task.Delay(200, deadline.Token);
+                        }
+                        throw new IOException("Windows не подтвердила адаптер sing-box TUN.");
+                    }
                     return session;
                 }
                 catch (Exception error) when (error is HttpRequestException or SocketException)

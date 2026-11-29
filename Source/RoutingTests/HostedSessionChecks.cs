@@ -136,6 +136,59 @@ internal static class HostedSessionChecks
             if (systemProxy != 0 || Directory.EnumerateFiles(runtime, "sing-box-*.json").Any())
                 throw new InvalidOperationException("Stopping sing-box left proxy settings or session configuration behind.");
             Console.WriteLine("PASS sing-box proxies traffic, reports counters, survives reattachment and restores proxy state");
+            if (Environment.GetEnvironmentVariable("LINKWAY_TEST_TUN") == "1")
+            {
+                var tun = experimental with { Tun = true, Guard = true };
+                using (var pipe = await OpenAsync(new("start-sing-box", tun)))
+                    result = await CommitAsync<HostedAttachment>(pipe, confirm: true);
+                if (result.Connection?.Tun != true || !result.Status.Guard || systemProxy != 0)
+                    throw new InvalidOperationException("TUN with Kill Switch was not activated.");
+                var adapter = System.Net.NetworkInformation.NetworkInterface.GetAllNetworkInterfaces()
+                    .Single(item => item.Name == RoutingConfig.TunDevice);
+                var properties = adapter.GetIPProperties();
+                using var ordinary = new HttpClient(new SocketsHttpHandler
+                {
+                    UseProxy = false,
+                    ConnectCallback = async (context, cancellation) =>
+                    {
+                        var socket = new System.Net.Sockets.Socket(System.Net.Sockets.AddressFamily.InterNetwork,
+                            System.Net.Sockets.SocketType.Stream, System.Net.Sockets.ProtocolType.Tcp);
+                        try
+                        {
+                            WindowsDirectProbe.Bind(socket, properties.UnicastAddresses.First(item =>
+                                item.Address.AddressFamily == System.Net.Sockets.AddressFamily.InterNetwork).Address,
+                                properties.GetIPv4Properties()!.Index);
+                            await socket.ConnectAsync(context.DnsEndPoint, cancellation);
+                            return new System.Net.Sockets.NetworkStream(socket, ownsSocket: true);
+                        }
+                        catch { socket.Dispose(); throw; }
+                    }
+                });
+                if (await ordinary.GetStringAsync("http://93.184.216.34/", token) != "primary")
+                    throw new InvalidOperationException("Windows traffic did not pass through TUN.");
+                var paths = WindowsDirectProbe.GetPaths();
+                if (await WindowsDirectProbe.MeasureAsync(new("1.1.1.1", 443, true), paths, token) is not null)
+                    throw new InvalidOperationException("Kill Switch allowed a physical-interface bypass.");
+                var processes = System.Diagnostics.Process.GetProcessesByName("sing-box");
+                foreach (var process in processes)
+                    using (process)
+                        if (process.MainModule?.FileName == Path.Combine(runtime, SingBoxInstallation.ExecutableName))
+                        {
+                            process.Kill();
+                            await process.WaitForExitAsync(token);
+                        }
+                await Task.Delay(1500, token);
+                var crashed = await SendAsync<HostedStatus>(new("status"));
+                if (crashed.Connected || !crashed.Guard ||
+                    await WindowsDirectProbe.MeasureAsync(new("1.1.1.1", 443, true), paths, token) is not null)
+                    throw new InvalidOperationException("Kill Switch did not retain its block after a core crash.");
+                Console.WriteLine("PASS Windows TUN forwarding and Kill Switch physical bypass protection before and after a sing-box crash");
+                using (var pipe = await OpenAsync(new("start-sing-box", tun)))
+                    result = await CommitAsync<HostedAttachment>(pipe, confirm: true);
+                if (!result.Status.Guard || await ordinary.GetStringAsync("http://93.184.216.34/", token) != "primary")
+                    throw new InvalidOperationException("Guarded TUN did not recover.");
+                _ = await SendAsync<HostedStatus>(new("stop", Flag: true));
+            }
         }
 
         async Task<T> SendAsync<T>(HostRequest request)
