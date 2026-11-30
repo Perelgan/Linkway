@@ -30,6 +30,11 @@ public partial class MainWindow
             if (previous is null || !HostRuntime.IsSnapshot(previous.Directory)) return false;
             string desired = await Task.Run(() => RuntimeCompatibility.Desired(connection.Core, connection.Tun), lifetime.Token);
             if (desired == previous.Fingerprint) return false;
+            if (!RuntimeCompatibility.SupportsPreparedStartup(previous.AppVersion))
+            {
+                Message.Text = "VPN продолжает работать прежним сеансом. Эта версия фонового процесса не поддерживает запуск из подготовленных файлов при блокировке сети. Один раз переподключите VPN вручную для перехода на обновлённый процесс.";
+                return true;
+            }
             if (!HostProtocol.Elevated)
             {
                 Message.Text = "Обновлено ядро или его конфигурация. VPN продолжает работать прежним сеансом: для автоматического переподключения с временной блокировкой сети нужны права администратора.";

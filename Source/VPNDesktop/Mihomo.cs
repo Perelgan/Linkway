@@ -93,7 +93,15 @@ internal sealed partial class Mihomo : IAsyncDisposable
             if (protectLocalPorts)
                 localGuard = WindowsKillSwitch.ProtectLocalPorts([port, controller], [Environment.ProcessPath!, clientExecutable ?? Environment.ProcessPath!]);
             await WriteProvidersAsync(directory, routing, cancellationToken, preparedDirectory);
-            await CheckGeoAsync(directory, routing, executablePath, cancellationToken);
+            if (preparedDirectory is null)
+                await CheckGeoAsync(directory, routing, executablePath, cancellationToken);
+            else
+            {
+                // Preflight already validated these exact local assets. Never let a
+                // checker download missing files after the update guard is armed.
+                foreach (string file in routing.GeoFiles)
+                    File.Copy(Path.Combine(preparedDirectory, file), Path.Combine(directory, file));
+            }
             await File.WriteAllTextAsync(config, routing.Payload(false), cancellationToken);
 
             var start = new ProcessStartInfo(executablePath)

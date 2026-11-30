@@ -12,6 +12,9 @@ internal sealed record RuntimeStamp(string Fingerprint, string Directory, string
 
 internal static class RuntimeCompatibility
 {
+    internal static bool SupportsPreparedStartup(string version) => UpdateVersion.Parse(version) is { } parsed &&
+        parsed.CompareTo(UpdateVersion.Parse("1.6-beta.2")) >= 0;
+
     // Bump these only for configuration changes that require a fresh session host.
     // UI changes do not affect runtime compatibility; core/driver changes are hashed.
     internal static string Revision(CoreKind core) => core switch

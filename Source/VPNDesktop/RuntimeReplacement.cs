@@ -7,6 +7,7 @@ internal interface IRuntimeReplacementOperations
     Task<RuntimeStamp> PrepareAsync(RuntimeStamp previous, HostedConfiguration configuration, CancellationToken token);
     Task StopAsync(CancellationToken token);
     Task<HostedAttachment> StartAsync(RuntimeStamp runtime, HostedConfiguration configuration, CancellationToken token);
+    Task VerifyConnectivityAsync(HostedAttachment attachment, CancellationToken token);
     Task<IDisposable> ArmGuardAsync(string executable, CancellationToken token);
 }
 
@@ -30,6 +31,7 @@ internal static class RuntimeReplacement
             await operations.StopAsync(token);
             var attached = await operations.StartAsync(prepared, configuration, token);
             Verify(attached, configuration, prepared, allowLegacy: false);
+            await operations.VerifyConnectivityAsync(attached, token);
             bridge?.Dispose();
             return new(attached, true, false);
         }
@@ -49,6 +51,7 @@ internal static class RuntimeReplacement
                 await operations.StopAsync(recovery.Token);
                 var attached = await operations.StartAsync(previous, configuration, recovery.Token);
                 Verify(attached, configuration, previous, allowLegacy: true);
+                await operations.VerifyConnectivityAsync(attached, recovery.Token);
                 bridge?.Dispose();
                 return new(attached, false, true);
             }
@@ -78,6 +81,8 @@ internal sealed class RuntimeReplacementOperations : IRuntimeReplacementOperatio
 
     public async Task<RuntimeStamp> PrepareAsync(RuntimeStamp previous, HostedConfiguration configuration, CancellationToken token)
     {
+        if (!RuntimeCompatibility.SupportsPreparedStartup(previous.AppVersion))
+            throw new IOException("Прежний фоновый процесс не поддерживает подготовленный запуск. Сохранено работающее подключение VPN.");
         var core = configuration.Core;
         if (core == CoreKind.SingBox) await SingBoxInstallation.InstallAsync(token);
         if (core == CoreKind.Xray) await XrayInstallation.InstallAsync(token);
@@ -85,6 +90,10 @@ internal sealed class RuntimeReplacementOperations : IRuntimeReplacementOperatio
         guardDirectory = directory;
         if (core == CoreKind.Mihomo)
         {
+            // Rollback runs under the same network block as the forward start.
+            // Prepare its providers and geodata before interrupting the working VPN too.
+            await Mihomo.PrepareReplacementAsync(configuration, previous.Directory, previous.Directory, token);
+            preparedConfigurations[previous.Directory] = configuration with { PreparedRouting = true };
             await Mihomo.PrepareReplacementAsync(configuration, directory, previous.Directory, token);
             preparedConfigurations[directory] = configuration with { PreparedRouting = true };
         }
@@ -96,6 +105,7 @@ internal sealed class RuntimeReplacementOperations : IRuntimeReplacementOperatio
             if (core == CoreKind.Xray) _ = XrayConfig.Build(configuration, 1, 2, sets);
             else _ = SingBoxConfig.Build(configuration, 1, 2, "", sets);
             preparedConfigurations[directory] = configuration with { PreparedRuleSets = sets };
+            preparedConfigurations[previous.Directory] = configuration with { PreparedRuleSets = sets };
         }
         return RuntimeCompatibility.Read(directory, core, configuration.Tun);
     }
@@ -107,8 +117,21 @@ internal sealed class RuntimeReplacementOperations : IRuntimeReplacementOperatio
 
     public async Task<HostedAttachment> StartAsync(RuntimeStamp runtime, HostedConfiguration configuration, CancellationToken token)
     {
+        var prepared = preparedConfigurations.GetValueOrDefault(runtime.Directory)
+            ?? throw new IOException("Данные подключения не подготовлены до блокировки сети.");
         await HostRuntime.StartPreparedAsync(runtime.Directory, token);
-        return await VpnSessionClient.StartPreparedAsync(preparedConfigurations.GetValueOrDefault(runtime.Directory) ?? configuration, token);
+        return await VpnSessionClient.StartPreparedAsync(prepared, token);
+    }
+
+    public async Task VerifyConnectivityAsync(HostedAttachment attachment, CancellationToken token)
+    {
+        var client = new VpnSessionClient(attachment.Connection ?? throw new IOException("VPN не подтвердил сеанс."));
+        for (int attempt = 0; attempt < 3; attempt++)
+        {
+            if (await client.CheckMainRouteAsync(token) is not null) return;
+            if (attempt < 2) await Task.Delay(500, token);
+        }
+        throw new IOException("После обновления VPN запущен, но соединение через него не подтверждено.");
     }
 
     public Task<IDisposable> ArmGuardAsync(string executable, CancellationToken token) =>

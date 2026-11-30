@@ -303,10 +303,14 @@ internal sealed partial class Mihomo
             foreach (string file in files)
             {
                 string cached = Path.Combine(previousRuntime, cache, file);
-                if (File.Exists(cached)) File.Copy(cached, Path.Combine(runtime, cache, file), overwrite: true);
+                string target = Path.Combine(runtime, cache, file);
+                if (File.Exists(cached) && !Path.GetFullPath(cached).Equals(Path.GetFullPath(target), StringComparison.OrdinalIgnoreCase))
+                    File.Copy(cached, target, overwrite: true);
             }
         }
-        await WriteProvidersAsync(directory, compiled, token);
+        string previousPrepared = Path.Combine(previousRuntime, "prepared-routing");
+        await WriteProvidersAsync(directory, compiled, token,
+            compiled.RemoteRuleFiles.Keys.All(file => File.Exists(Path.Combine(previousPrepared, file))) ? previousPrepared : null);
         await CheckGeoAsync(directory, compiled, Path.Combine(runtime, "mihomo.exe"), token, forceCheck: true);
         CacheRemoteRules(directory, compiled);
     }

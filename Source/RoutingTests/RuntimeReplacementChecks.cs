@@ -32,6 +32,10 @@ internal static class RuntimeReplacementChecks
                 RuntimeCompatibility.LegacyRevision("1.6.1", CoreKind.Mihomo) != RuntimeCompatibility.Revision(CoreKind.Mihomo),
                 "Legacy sessions must detect configuration changes without reconnecting UI-only updates.");
             Console.WriteLine("PASS runtime identity: three cores, configuration revisions, unchanged UI files, TUN-only driver changes and legacy compatibility");
+            Require(!RuntimeCompatibility.SupportsPreparedStartup("1.6.1") && !RuntimeCompatibility.SupportsPreparedStartup("1.6-beta.1") &&
+                !RuntimeCompatibility.SupportsPreparedStartup("unknown") && RuntimeCompatibility.SupportsPreparedStartup("1.6-beta.2") &&
+                RuntimeCompatibility.SupportsPreparedStartup("1.6-beta.3") && RuntimeCompatibility.SupportsPreparedStartup("1.6.2"),
+                "Hosts which ignore prepared startup fields must keep their working session rather than enter a blocked rollback.");
         }
         finally { Directory.Delete(scratch, true); }
 
@@ -53,6 +57,19 @@ internal static class RuntimeReplacementChecks
                 "Successful replacement must preserve the exact server, rules, mode and proxy credentials.");
             Require(good.Events.IndexOf("arm:new-runtime") < good.Events.IndexOf("stop") && good.Events.Last() == "release",
                 "The bridge must cover every handoff, even with persistent Kill Switch disabled.");
+            Require(good.Events.IndexOf("health:new") > good.Events.IndexOf("start:new-runtime") && good.Events.IndexOf("health:new") < good.Events.IndexOf("release"),
+                "A running process is not enough: confirm internet through the core before releasing the bridge.");
+
+            var offline = new Operations(config) { OfflineNew = true };
+            Require((await RuntimeReplacement.RunAsync(previous, config, offline, CancellationToken.None)).RolledBack &&
+                offline.Events.Contains("health:old") && offline.Bridges == 0,
+                "A core without connectivity must roll back and confirm the old connection under protection.");
+            var offlineBoth = new Operations(config) { OfflineNew = true, OfflineOld = true };
+            var blockedOffline = await RuntimeReplacement.RunAsync(previous, config, offlineBoth, CancellationToken.None);
+            Require(blockedOffline.RetainedGuard is not null && offlineBoth.Bridges == 1,
+                "Two running but offline cores must not release protection.");
+            offlineBoth.ManualDisconnect = true;
+            blockedOffline.RetainedGuard!.Dispose();
 
             var fail = new Operations(config) { FailNew = true };
             var rollback = await RuntimeReplacement.RunAsync(previous, config, fail, CancellationToken.None);
@@ -100,7 +117,7 @@ internal static class RuntimeReplacementChecks
             catch (OperationCanceledException) { }
             Require(!cancelled.Events.Contains("stop"), "Cancellation before the handoff must keep the original VPN.");
         }
-        Console.WriteLine("PASS runtime handoff: all three cores, exact session preservation, no-op updates, guarded ordering, rollback, mismatched identity, retained block and cancellation (no system network changes)");
+        Console.WriteLine("PASS runtime handoff: three cores, preserved settings, connectivity before release, offline rollback/retained block, legacy prepared-start support and cancellation (no system network changes)");
         await VerifyGuardOwnerAsync();
         if (mihomo is not null) await VerifyPreparedMihomoAsync(mihomo);
     }
@@ -146,19 +163,49 @@ internal static class RuntimeReplacementChecks
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(25));
         try
         {
-            File.Copy(executable, Path.Combine(runtime, "mihomo.exe"));
+            string previous = Path.Combine(runtime, "old"), next = Path.Combine(runtime, "new");
+            foreach (string folder in new[] { previous, next })
+            {
+                Directory.CreateDirectory(folder);
+                File.Copy(executable, Path.Combine(folder, "mihomo.exe"));
+            }
             await using var origin = new HttpEndpoint(System.Net.IPAddress.Loopback, "prepared-runtime-ok");
             var source = new Profile(Guid.NewGuid(), "Prepared fixture", null,
                 $"proxies:\n  - {{name: Fixture, type: http, server: 127.0.0.1, port: {origin.Port}}}", [new("Fixture", "Http")], "Fixture");
             var hosted = HostedSource.From(source);
-            var config = new HostedConfiguration(hosted, "Fixture", [hosted], null, null, false, false, false);
-            await Mihomo.PrepareReplacementAsync(config, runtime, runtime, deadline.Token);
-            Require(Directory.EnumerateFiles(Path.Combine(runtime, "prepared-routing"), "route-nodes-*.txt").Any(), "Replacement source files were not prepared.");
-            await using var core = await Mihomo.StartHostedAsync(source, "Fixture", [source], null, false, null,
-                runtime, deadline.Token, config.LocalProxy, preparedRouting: true);
-            using var client = new System.Net.Http.HttpClient(new System.Net.Http.HttpClientHandler { Proxy = core.LocalProxy.Proxy(core.Port) });
-            Require(await client.GetStringAsync("http://prepared.test/", deadline.Token) == "prepared-runtime-ok", "Prepared runtime did not forward traffic.");
-            Console.WriteLine("PASS real Mihomo preflight and prepared snapshot startup: authenticated loopback traffic, no TUN and no system proxy changes");
+            var routing = RoutingProfile.Create("Prepared fixture") with { Default = new(RouteKind.Reject) };
+            var network = new NetworkOptions(RuleSets: "https://rules.invalid/unreachable.txt|domain|text|VPN");
+            var config = new HostedConfiguration(hosted, "Fixture", [hosted], routing, network, false, false, false);
+            var plan = UnifiedRoutingPlan.Build(1, 2, "", source, "Fixture", [source], routing, false, network);
+            string ruleFile = plan.Mihomo.RemoteRuleFiles.Keys.Single();
+            Directory.CreateDirectory(Path.Combine(previous, "prepared-routing"));
+            await File.WriteAllTextAsync(Path.Combine(previous, "prepared-routing", ruleFile), "+.prepared.test\n", deadline.Token);
+            // The remote URL is deliberately unavailable: preflight must reuse the
+            // local feed for both starts and neither start may attempt to download it.
+            await Mihomo.PrepareReplacementAsync(config, previous, previous, deadline.Token);
+            await Mihomo.PrepareReplacementAsync(config, next, previous, deadline.Token);
+            foreach (string folder in new[] { next, previous })
+            {
+                Require(Directory.EnumerateFiles(Path.Combine(folder, "prepared-routing"), "route-nodes-*.txt").Any(), "Replacement source files were not prepared.");
+                await using var core = await Mihomo.StartHostedAsync(source, "Fixture", [source], routing, false, network,
+                    folder, deadline.Token, config.LocalProxy, preparedRouting: true);
+                using var client = new System.Net.Http.HttpClient(new System.Net.Http.HttpClientHandler { Proxy = core.LocalProxy.Proxy(core.Port) });
+                Require(await client.GetStringAsync("http://prepared.test/", deadline.Token) == "prepared-runtime-ok", "Prepared runtime did not forward traffic using the local rule feed.");
+                bool rejected = false;
+                try { using var response = await client.GetAsync("http://not-in-feed.invalid/", deadline.Token); rejected = !response.IsSuccessStatusCode; }
+                catch (System.Net.Http.HttpRequestException) { rejected = true; }
+                Require(rejected, "Prepared feed was ignored and unmatched traffic escaped its reject rule.");
+            }
+            File.Delete(Path.Combine(next, "prepared-routing", ruleFile));
+            bool missingRejected = false;
+            try
+            {
+                await using var unexpected = await Mihomo.StartHostedAsync(source, "Fixture", [source], routing, false, network,
+                    next, deadline.Token, config.LocalProxy, preparedRouting: true);
+            }
+            catch (FileNotFoundException) { missingRejected = true; }
+            Require(missingRejected, "A missing prepared asset must fail locally rather than download under the update block.");
+            Console.WriteLine("PASS real Mihomo forward and rollback startups: unavailable remote rule feed, local prepared rules enforced, missing file fails locally, authenticated loopback only; no TUN/system proxy changes");
         }
         finally
         {
@@ -177,7 +224,7 @@ internal static class RuntimeReplacementChecks
         public readonly List<string> Events = [];
         public readonly List<HostedConfiguration> Started = [];
         public RuntimeStamp Prepared = new("new", "new-runtime", "new-ui");
-        public bool FailNew, FailOld, FailPreparation, WrongFingerprint, MissingGuardConfirmation, ManualDisconnect, FailArm;
+        public bool FailNew, FailOld, FailPreparation, WrongFingerprint, MissingGuardConfirmation, ManualDisconnect, FailArm, OfflineNew, OfflineOld;
         public CancellationTokenSource? CancelFirstStop;
         public int Bridges;
         private bool primaryGuard = expected.Guard, connected = true;
@@ -217,6 +264,15 @@ internal static class RuntimeReplacementChecks
                 Require(ManualDisconnect || Bridges > 1 || connected && (!expected.Guard || primaryGuard), "Protection gap before confirmation");
                 Bridges--; Events.Add("release");
             }));
+        }
+        public Task VerifyConnectivityAsync(HostedAttachment attachment, CancellationToken token)
+        {
+            token.ThrowIfCancellationRequested();
+            Require(Bridges > 0, "Connectivity was checked after releasing protection");
+            string fingerprint = attachment.Connection!.Runtime!.Fingerprint;
+            Events.Add("health:" + fingerprint);
+            if (fingerprint == "new" ? OfflineNew : OfflineOld) throw new IOException("Fixture: core cannot reach the internet");
+            return Task.CompletedTask;
         }
     }
 
