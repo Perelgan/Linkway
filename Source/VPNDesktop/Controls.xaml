@@ -373,6 +373,7 @@
         </Setter>
     </Style>
     <Style x:Key="RoutingSelect" TargetType="ComboBox">
+        <Setter Property="local:ComboBoxWheelBehavior.ScrollPageWhenClosed" Value="True"/>
         <Setter Property="Background" Value="{DynamicResource Field}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource Line}"/>
         <Setter Property="Padding" Value="12,8"/>

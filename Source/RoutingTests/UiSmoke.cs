@@ -1,4 +1,5 @@
 using System.Windows;
+using System.Windows.Input;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
@@ -80,6 +81,7 @@ internal static class UiSmoke
                 VerifyCoreVersionSection(window);
                 VerifyDnsEditors(window);
                 VerifyPerformanceEditors(window);
+                VerifyComboBoxWheel(window);
                 VerifyLocalProxyDeveloperControls(window);
                 VerifyReconnectWithoutListSelection(window);
                 VerifyTransientMessage(window);
@@ -596,6 +598,45 @@ internal static class UiSmoke
         window.ShowAlternativeCoreBuilds(CoreKind.Xray, []);
         section.IsExpanded = false;
         ((Expander)window.FindName("UpdatesSection")).IsExpanded = false;
+    }
+
+    private static void VerifyComboBoxWheel(MainWindow window)
+    {
+        foreach (bool light in new[] { false, true })
+        {
+            window.ApplyTheme(light);
+            foreach (bool explicitStyle in new[] { false, true })
+            {
+                var combo = new ComboBox { ItemsSource = new[] { "Mixed", "System", "gVisor" }, SelectedIndex = 1 };
+                if (explicitStyle) combo.Style = (Style)window.FindResource("RoutingSelect");
+                var content = new StackPanel();
+                content.Children.Add(combo);
+                content.Children.Add(new Border { Height = 1500 });
+                var scroll = new ScrollViewer { Content = content, Height = 180, Width = 400 };
+                var host = new Grid(); host.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/VPNDesktop;component/Controls.xaml", UriKind.Relative) });
+                // Use the live window's theme resources for the isolated visual tree.
+                host.Resources.MergedDictionaries.Add(window.Resources);
+                host.Children.Add(scroll);
+                host.Measure(new Size(400, 180)); host.Arrange(new Rect(0, 0, 400, 180)); host.UpdateLayout();
+                if (!ComboBoxWheelBehavior.GetScrollPageWhenClosed(combo))
+                    throw new InvalidOperationException("The default or explicit ComboBox style missed wheel protection.");
+                int forwarded = 0;
+                content.AddHandler(Mouse.MouseWheelEvent, new MouseWheelEventHandler((_, _) => forwarded++));
+                foreach (int delta in new[] { -120, 120, -120 })
+                {
+                    var wheel = new MouseWheelEventArgs(Mouse.PrimaryDevice, Environment.TickCount, delta) { RoutedEvent = Mouse.PreviewMouseWheelEvent };
+                    combo.RaiseEvent(wheel);
+                    if (!wheel.Handled || combo.SelectedIndex != 1)
+                        throw new InvalidOperationException("A closed ComboBox allowed wheel selection changes.");
+                    host.UpdateLayout();
+                }
+                if (forwarded != 3 || scroll.VerticalOffset <= 0)
+                    throw new InvalidOperationException("Wheel protection must keep scrolling the enclosing page.");
+                combo.SelectedIndex = 2;
+                if (combo.SelectedIndex != 2) throw new InvalidOperationException("Intentional list selection stopped working.");
+            }
+        }
+        Console.WriteLine("PASS closed ComboBox wheel: selection unchanged, page scrolling preserved, explicit/default styles and both themes");
     }
 
     private static void VerifyPerformanceEditors(MainWindow window)
