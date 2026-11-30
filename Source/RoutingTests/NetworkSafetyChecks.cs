@@ -9,6 +9,7 @@ internal static class NetworkSafetyChecks
 {
     public static async Task RunAsync()
     {
+        await TunControlChecks.RunAsync();
         Require(TunSafety.IsVpnTunnel("Meta", "Wintun Userspace Tunnel", NetworkInterfaceType.Ethernet), "Koala Wintun detection");
         Require(TunSafety.IsVpnTunnel("happ-xray", "Happ Tunnel", NetworkInterfaceType.Ethernet), "Happ Xray detection");
         Require(TunSafety.IsVpnTunnel("happ-tun", "sing-tun Tunnel", NetworkInterfaceType.Ethernet), "Happ sing-box detection");

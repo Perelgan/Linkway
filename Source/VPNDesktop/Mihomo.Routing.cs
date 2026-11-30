@@ -168,7 +168,7 @@ internal sealed partial class Mihomo
             return;
         if (!actual.GetProperty("strict-route").GetBoolean() || !actual.GetProperty("auto-route").GetBoolean())
             throw new IOException("Mihomo не подтвердил маршруты адаптера TUN.");
-        for (int attempt = 0; attempt < 10; attempt++)
+        for (int attempt = 0; attempt < 40; attempt++)
         {
             if (NetworkInterface.GetAllNetworkInterfaces().Any(adapter =>
                 adapter.Name.Equals(RoutingConfig.TunDevice, StringComparison.OrdinalIgnoreCase)

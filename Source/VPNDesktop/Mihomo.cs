@@ -247,7 +247,7 @@ internal sealed partial class Mihomo : IAsyncDisposable
     public async Task EnableTunAsync(CancellationToken cancellationToken)
     {
         tunRequested = true;
-        await SendAsync(HttpMethod.Patch, "configs", new { tun = RoutingConfig.Tun(true) }, cancellationToken);
+        await SendTunControlAsync(api.BaseAddress!, api.DefaultRequestHeaders.Authorization, RoutingConfig.Tun(true), cancellationToken);
         await VerifyTunAsync(true, cancellationToken);
     }
 
@@ -361,7 +361,7 @@ internal sealed partial class Mihomo : IAsyncDisposable
                 using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
                 try
                 {
-                    await SendAsync(HttpMethod.Patch, "configs", new { tun = new { enable = false } }, deadline.Token);
+                    await SendTunControlAsync(api.BaseAddress!, api.DefaultRequestHeaders.Authorization, new { enable = false }, deadline.Token);
                 }
                 catch (Exception e) when (e is HttpRequestException or OperationCanceledException or IOException)
                 {
