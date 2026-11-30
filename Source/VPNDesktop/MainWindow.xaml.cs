@@ -719,7 +719,7 @@ public partial class MainWindow : Window
         }
         if (!preserveKillSwitch)
         {
-            runtimeUpdateGuard?.Dispose();
+            if (runtimeUpdateGuard is not null) await runtimeUpdateGuard.DisposeAsync();
             runtimeUpdateGuard = null;
         }
         killSwitch |= runtimeUpdateGuard is not null;

@@ -4,7 +4,7 @@ using System.IO.Pipes;
 
 namespace VPNDesktop;
 
-internal sealed class UpdateGuardClient(string pipeName) : IDisposable
+internal sealed class UpdateGuardClient(string pipeName) : IAsyncDisposable
 {
     internal const string Executable = "Linkway.UpdateGuard.exe";
     internal const string Argument = "--linkway-update-guard";
@@ -12,7 +12,7 @@ internal sealed class UpdateGuardClient(string pipeName) : IDisposable
     internal static string PresenceName => HostProtocol.PresenceName.Replace("Linkway.Session.", "Linkway.UpdateGuard.");
     private bool released;
 
-    internal static async Task<IDisposable> ArmAsync(string directory, string corePath, CancellationToken token)
+    internal static async Task<IAsyncDisposable> ArmAsync(string directory, string corePath, CancellationToken token)
     {
         string pipe = PipePrefix + Guid.NewGuid().ToString("N");
         var start = new ProcessStartInfo(Path.Combine(directory, Executable))
@@ -48,11 +48,13 @@ internal sealed class UpdateGuardClient(string pipeName) : IDisposable
         if (!await HostProtocol.ReadAsync<bool>(pipe, token)) throw new IOException("Временная защита не подтвердила команду.");
     }
 
-    public void Dispose()
+    public async ValueTask DisposeAsync()
     {
         if (released) return;
         using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-        SendAsync(pipeName, "release", deadline.Token).GetAwaiter().GetResult();
+        // The reply may arrive asynchronously. Never block the WPF dispatcher
+        // which also owns the continuation completing this exchange.
+        await SendAsync(pipeName, "release", deadline.Token);
         released = true;
     }
 
@@ -75,9 +77,9 @@ internal sealed class UpdateGuardClient(string pipeName) : IDisposable
         return false;
     }
 
-    internal sealed class Orphaned : IDisposable
+    internal sealed class Orphaned : IAsyncDisposable
     {
-        public void Dispose() => throw new IOException("Для снятия оставшейся блокировки используйте «Восстановить сеть» или ярлык восстановления Linkway.");
+        public ValueTask DisposeAsync() => ValueTask.FromException(new IOException("Для снятия оставшейся блокировки используйте «Восстановить сеть» или ярлык восстановления Linkway."));
     }
 }
 

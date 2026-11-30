@@ -69,7 +69,7 @@ internal static class RuntimeReplacementChecks
             Require(blockedOffline.RetainedGuard is not null && offlineBoth.Bridges == 1,
                 "Two running but offline cores must not release protection.");
             offlineBoth.ManualDisconnect = true;
-            blockedOffline.RetainedGuard!.Dispose();
+            await blockedOffline.RetainedGuard!.DisposeAsync();
 
             var fail = new Operations(config) { FailNew = true };
             var rollback = await RuntimeReplacement.RunAsync(previous, config, fail, CancellationToken.None);
@@ -92,7 +92,7 @@ internal static class RuntimeReplacementChecks
                 Require(blocked.Attachment is null && blocked.RetainedGuard is not null && fatal.Bridges == 1,
                     "Failed update and rollback must retain the temporary Kill Switch.");
                 fatal.ManualDisconnect = true;
-                blocked.RetainedGuard!.Dispose();
+                await blocked.RetainedGuard!.DisposeAsync();
                 Require(fatal.Bridges == 0, "Explicit disconnect must release the retained block.");
 
                 if (guarded)
@@ -255,11 +255,11 @@ internal static class RuntimeReplacementChecks
             return Task.FromResult(new HostedAttachment(new(true, primaryGuard), new(config.Source, config.Node, config.Tun,
                 23451, DateTimeOffset.UtcNow, "fixture", Core: config.Core, LocalProxy: config.LocalProxy, Runtime: reported)));
         }
-        public Task<IDisposable> ArmGuardAsync(string executable, CancellationToken token)
+        public Task<IAsyncDisposable> ArmGuardAsync(string executable, CancellationToken token)
         {
             if (FailArm) throw new IOException("Fixture guard unavailable");
             Events.Add("arm:" + Path.GetDirectoryName(executable)); Bridges++;
-            return Task.FromResult<IDisposable>(new Release(() =>
+            return Task.FromResult<IAsyncDisposable>(new Release(() =>
             {
                 Require(ManualDisconnect || Bridges > 1 || connected && (!expected.Guard || primaryGuard), "Protection gap before confirmation");
                 Bridges--; Events.Add("release");
@@ -276,10 +276,11 @@ internal static class RuntimeReplacementChecks
         }
     }
 
-    private sealed class Release(Action release) : IDisposable
+    private sealed class Release(Action release) : IDisposable, IAsyncDisposable
     {
         private bool disposed;
         public void Dispose() { if (!disposed) { release(); disposed = true; } }
+        public ValueTask DisposeAsync() { Dispose(); return ValueTask.CompletedTask; }
     }
     private static void Require(bool result, string message) { if (!result) throw new InvalidOperationException(message); }
 }

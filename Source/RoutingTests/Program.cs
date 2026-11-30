@@ -7,6 +7,13 @@ using System.Text.Json;
 using System.Xml.Linq;
 using VPNDesktop;
 
+if (args.Contains("--update-guard", StringComparer.Ordinal))
+{
+    try { await UpdateGuardChecks.RunAsync(args.Contains("--wfp", StringComparer.Ordinal)); }
+    catch (Exception error) { Console.Error.WriteLine(error); Environment.ExitCode = 1; }
+    return;
+}
+
 if (args.Contains("--network-control", StringComparer.Ordinal))
 {
     try { await NetworkControlChecks.RunAsync(args.Contains("--wfp", StringComparer.Ordinal)); }

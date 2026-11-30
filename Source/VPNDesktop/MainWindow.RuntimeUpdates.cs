@@ -6,7 +6,7 @@ namespace VPNDesktop;
 
 public partial class MainWindow
 {
-    private IDisposable? runtimeUpdateGuard;
+    private IAsyncDisposable? runtimeUpdateGuard;
 
     private void StartNetworkRecovery()
     {

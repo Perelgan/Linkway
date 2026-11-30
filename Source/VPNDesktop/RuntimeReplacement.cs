@@ -8,11 +8,11 @@ internal interface IRuntimeReplacementOperations
     Task StopAsync(CancellationToken token);
     Task<HostedAttachment> StartAsync(RuntimeStamp runtime, HostedConfiguration configuration, CancellationToken token);
     Task VerifyConnectivityAsync(HostedAttachment attachment, CancellationToken token);
-    Task<IDisposable> ArmGuardAsync(string executable, CancellationToken token);
+    Task<IAsyncDisposable> ArmGuardAsync(string executable, CancellationToken token);
 }
 
 internal sealed record RuntimeReplacementResult(HostedAttachment? Attachment, bool Updated, bool RolledBack,
-    IDisposable? RetainedGuard = null);
+    IAsyncDisposable? RetainedGuard = null);
 
 internal static class RuntimeReplacement
 {
@@ -25,14 +25,14 @@ internal static class RuntimeReplacement
         if (prepared.Fingerprint == previous.Fingerprint) return new(null, false, false);
         // The handoff is protected even when the persistent Kill Switch is off.
         // If arming fails, the original core has not been stopped.
-        IDisposable? bridge = await operations.ArmGuardAsync(prepared.CorePath(configuration.Core), token);
+        IAsyncDisposable? bridge = await operations.ArmGuardAsync(prepared.CorePath(configuration.Core), token);
         try
         {
             await operations.StopAsync(token);
             var attached = await operations.StartAsync(prepared, configuration, token);
             Verify(attached, configuration, prepared, allowLegacy: false);
             await operations.VerifyConnectivityAsync(attached, token);
-            bridge?.Dispose();
+            if (bridge is not null) await bridge.DisposeAsync();
             return new(attached, true, false);
         }
         catch
@@ -45,14 +45,14 @@ internal static class RuntimeReplacement
                 if (bridge is not null)
                 {
                     var rollbackBridge = await operations.ArmGuardAsync(previous.CorePath(configuration.Core), recovery.Token);
-                    bridge.Dispose();
+                    await bridge.DisposeAsync();
                     bridge = rollbackBridge;
                 }
                 await operations.StopAsync(recovery.Token);
                 var attached = await operations.StartAsync(previous, configuration, recovery.Token);
                 Verify(attached, configuration, previous, allowLegacy: true);
                 await operations.VerifyConnectivityAsync(attached, recovery.Token);
-                bridge?.Dispose();
+                if (bridge is not null) await bridge.DisposeAsync();
                 return new(attached, false, true);
             }
             catch
@@ -134,6 +134,6 @@ internal sealed class RuntimeReplacementOperations : IRuntimeReplacementOperatio
         throw new IOException("После обновления VPN запущен, но соединение через него не подтверждено.");
     }
 
-    public Task<IDisposable> ArmGuardAsync(string executable, CancellationToken token) =>
+    public Task<IAsyncDisposable> ArmGuardAsync(string executable, CancellationToken token) =>
         UpdateGuardClient.ArmAsync(guardDirectory ?? throw new IOException("Временная защита не подготовлена."), executable, token);
 }
