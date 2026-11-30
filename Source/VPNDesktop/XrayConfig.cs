@@ -11,8 +11,10 @@ internal static class XrayConfig
         var plan = UnifiedRoutingPlan.Build(port, metrics, "", config.Source.Restore(), config.Node,
             config.Sources.Select(source => source.Restore()), config.Routing, config.BypassLan, config.Network);
         var groups = plan.Groups.ToDictionary(group => group.Tag, StringComparer.Ordinal);
+        var performance = config.Network?.Performance ?? new();
+        performance.Validate();
         var outbounds = plan.Servers.Select(pair => Outbound(pair.Key,
-            ProxyParameters.Read(pair.Value.Source.Content, pair.Value.Node))).ToList();
+            ProxyParameters.Read(pair.Value.Source.Content, pair.Value.Node, performance), performance)).ToList();
         outbounds.Add(new { tag = "DIRECT", protocol = "freedom", settings = new { } });
         outbounds.Add(new { tag = "REJECT", protocol = "blackhole", settings = new { } });
         outbounds.Add(new { tag = "Linkway-DNS", protocol = "dns", settings = new { } });
@@ -57,7 +59,7 @@ internal static class XrayConfig
         if (config.Tun)
             inbounds.Add(new { tag = "Linkway-TUN", protocol = "tun", settings = new
             {
-                name = RoutingConfig.TunDevice, mtu = 1500,
+                name = RoutingConfig.TunDevice, mtu = performance.Mtu == 0 ? 1500 : performance.Mtu,
                 gateway = new[] { "172.19.0.1/30", "fdfe:dcba:9876::1/126" },
                 dns = new[] { "1.1.1.1" }, autoSystemRoutingTable = new[] { "0.0.0.0/0", "::/0" },
                 autoOutboundsInterface = "auto", autoSystemWfpBlockLeak = new[] { "dns", "misconfigtun" }
@@ -154,7 +156,7 @@ internal static class XrayConfig
         return [match];
     }
 
-    private static object Outbound(string tag, Dictionary<string, object> source)
+    private static object Outbound(string tag, Dictionary<string, object> source, PerformanceOptions performance)
     {
         var proxy = JsonSerializer.SerializeToElement(source);
         string Read(string name, string fallback = "") => proxy.TryGetProperty(name, out var value) ? value.ToString() : fallback;
@@ -207,14 +209,21 @@ internal static class XrayConfig
             if (network == "ws")
                 stream["wsSettings"] = new { path = transport.GetProperty("path").GetString(), headers = transport.GetProperty("headers") };
             else if (network == "xhttp")
-                stream["xhttpSettings"] = new { path = transport.GetProperty("path").GetString(),
-                    host = transport.GetProperty("host").GetString(), mode = transport.GetProperty("mode").GetString() };
+            {
+                var xhttp = new Dictionary<string, object> { ["path"] = transport.GetProperty("path").GetString()!,
+                    ["host"] = transport.GetProperty("host").GetString()!, ["mode"] = transport.GetProperty("mode").GetString()! };
+                if (transport.TryGetProperty("xmux", out var xmux)) xhttp["xmux"] = xmux;
+                stream["xhttpSettings"] = xhttp;
+            }
             else if (network == "grpc")
                 stream["grpcSettings"] = new { serviceName = transport.GetProperty("service_name").GetString() };
             else
                 throw Unsupported("транспорт " + network);
         }
-        return new { tag = tag + "-xray", protocol = type, settings, streamSettings = stream };
+        var outbound = new Dictionary<string, object> { ["tag"] = tag + "-xray", ["protocol"] = type,
+            ["settings"] = settings, ["streamSettings"] = stream };
+        performance.ApplyXray(outbound, stream, proxy);
+        return outbound;
     }
 
     private static IOException Unsupported(string value) => new($"Адаптер Xray пока не поддерживает «{value}». Выберите другое ядро или измените правило.");

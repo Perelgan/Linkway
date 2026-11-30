@@ -52,17 +52,18 @@ internal static class SingBoxRouting
         return new() { [field] = match };
     }
 
-    public static object[] Outbounds(UnifiedRoutingPlan plan)
+    public static object[] Outbounds(UnifiedRoutingPlan plan, PerformanceOptions? performance = null)
     {
         var output = new List<object>();
         foreach (var (tag, server) in plan.Servers)
         {
-            var proxy = ProxyParameters.Read(server.Source.Content, server.Node);
+            var proxy = ProxyParameters.Read(server.Source.Content, server.Node, performance);
             if (proxy.TryGetValue("transport", out var transport) &&
                 System.Text.Json.JsonSerializer.SerializeToElement(transport).GetProperty("type").GetString() == "xhttp")
                 throw Unsupported("транспорт XHTTP");
             proxy["tag"] = tag;
             proxy["domain_resolver"] = "bootstrap";
+            (performance ?? new()).ApplySingBox(proxy);
             output.Add(proxy);
         }
         output.Add(new { type = "direct", tag = "DIRECT" });

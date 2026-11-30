@@ -79,6 +79,7 @@ internal static class UiSmoke
                 ServerIndicatorUiChecks.Run(window);
                 VerifyCoreVersionSection(window);
                 VerifyDnsEditors(window);
+                VerifyPerformanceEditors(window);
                 VerifyLocalProxyDeveloperControls(window);
                 VerifyReconnectWithoutListSelection(window);
                 VerifyTransientMessage(window);
@@ -139,8 +140,8 @@ internal static class UiSmoke
         var layout = (FrameworkElement)window.Content;
         var columns = (SettingsColumns)window.FindName("SettingsSections");
         var sections = columns.Children.OfType<Expander>().Where(section => section.Visibility != Visibility.Collapsed).ToArray();
-        if (sections.Length != 5 || columns.Children.OfType<Expander>().Count() != 6)
-            throw new InvalidOperationException("Settings must show five sections and keep the developer section hidden by default.");
+        if (sections.Length != 6 || columns.Children.OfType<Expander>().Count() != 7)
+            throw new InvalidOperationException("Settings must show six sections, including performance, and keep the developer section hidden by default.");
         foreach (bool light in new[] { false, true })
         {
             window.ApplyTheme(light);
@@ -597,6 +598,46 @@ internal static class UiSmoke
         ((Expander)window.FindName("UpdatesSection")).IsExpanded = false;
     }
 
+    private static void VerifyPerformanceEditors(MainWindow window)
+    {
+        ((RadioButton)window.FindName("SettingsNav")).IsChecked = true;
+        ((Expander)window.FindName("PerformanceSection")).IsExpanded = true;
+        PumpUi(300);
+        Render((FrameworkElement)window.Content);
+        var stack = (ComboBox)window.FindName("TunStackBox");
+        var mtu = (TextBox)window.FindName("TunMtuBox");
+        var mode = (ComboBox)window.FindName("MultiplexModeBox");
+        var protocol = (ComboBox)window.FindName("MultiplexProtocolBox");
+        var streams = (TextBox)window.FindName("MultiplexStreamsBox");
+        foreach (bool light in new[] { false, true })
+        {
+            window.ApplyTheme(light);
+            foreach (var core in Enum.GetValues<CoreKind>())
+            {
+                window.UpdatePerformanceControls(true, core);
+                mode.SelectedIndex = (int)MultiplexMode.Enabled;
+                stack.SelectedIndex = (int)TunStack.Gvisor;
+                mtu.Text = "1400"; streams.Text = "16"; protocol.SelectedIndex = (int)MultiplexProtocol.Yamux;
+                if (window.ReadPerformanceSettings() != new PerformanceOptions(TunStack.Gvisor, 1400, MultiplexMode.Enabled, MultiplexProtocol.Yamux, 16) ||
+                    stack.IsEnabled != (core != CoreKind.Xray) || protocol.IsEnabled != (core != CoreKind.Xray) || !streams.IsEnabled)
+                    throw new InvalidOperationException("Performance editor values or core capabilities are incorrect.");
+                mode.SelectedIndex = (int)MultiplexMode.Subscription;
+                if (streams.IsEnabled || protocol.IsEnabled) throw new InvalidOperationException("Subscription defaults must not expose inactive multiplex overrides.");
+                window.UpdatePerformanceControls(false, core);
+                if (mtu.IsEnabled || mode.IsEnabled || ((Button)window.FindName("SavePerformanceButton")).IsEnabled)
+                    throw new InvalidOperationException("Busy performance editors must be disabled.");
+            }
+        }
+        window.UpdatePerformanceControls(true, CoreKind.Mihomo);
+        mtu.Text = "1279";
+        bool rejected = false;
+        try { window.ReadPerformanceSettings(); } catch (System.IO.IOException) { rejected = true; }
+        if (!rejected) throw new InvalidOperationException("Invalid UI MTU was accepted.");
+        mtu.Text = ""; stack.SelectedIndex = 0; protocol.SelectedIndex = 0; streams.Text = "8"; mode.SelectedIndex = 0;
+        if (window.ReadPerformanceSettings() != new PerformanceOptions()) throw new InvalidOperationException("Returning to defaults lost the automatic MTU.");
+        Console.WriteLine("PASS performance UI: values, validation, defaults, core capabilities and busy state in both themes");
+    }
+
     private static void VerifyDnsEditors(MainWindow window)
     {
         ((RadioButton)window.FindName("SettingsNav")).IsChecked = true;
@@ -987,6 +1028,17 @@ internal static class UiSmoke
                         layout.UpdateLayout();
                         scroll.ScrollToVerticalOffset(scroll.VerticalOffset + network.TranslatePoint(new Point(), scroll).Y - 24);
                         Save(layout, width, 765, $"{theme}-{width}-DNS");
+                        ((Expander)network).IsExpanded = false;
+                        var performance = (Expander)window.FindName("PerformanceSection");
+                        performance.IsExpanded = true;
+                        window.UpdatePerformanceControls(true, CoreKind.Mihomo);
+                        ((ComboBox)window.FindName("MultiplexModeBox")).SelectedIndex = 2;
+                        layout.UpdateLayout();
+                        scroll.ScrollToVerticalOffset(scroll.VerticalOffset + performance.TranslatePoint(new Point(), scroll).Y - 24);
+                        Save(layout, width, 765, $"{theme}-{width}-Performance");
+                        scroll.ScrollToVerticalOffset(scroll.VerticalOffset + ((Button)window.FindName("SavePerformanceButton")).TranslatePoint(new Point(), scroll).Y - scroll.ViewportHeight + 70);
+                        Save(layout, width, 765, $"{theme}-{width}-Performance-Bottom");
+                        performance.IsExpanded = false;
                         ((Expander)window.FindName("UpdatesSection")).IsExpanded = true;
                         layout.UpdateLayout();
                         scroll.ScrollToEnd();

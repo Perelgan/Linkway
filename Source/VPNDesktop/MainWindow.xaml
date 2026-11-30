@@ -1168,6 +1168,42 @@
                                     <Button x:Name="SaveNetworkButton" Content="Сохранить сетевые настройки" Click="SaveNetworkSettings" HorizontalAlignment="Left"/>
                                 </StackPanel>
                             </Expander>
+                            <Expander x:Name="PerformanceSection" Style="{StaticResource SettingsSection}"
+                                      Header="TUN и мультиплексирование" Tag="Стек, MTU и объединение соединений" IsExpanded="False"
+                                      Expanded="PageSectionChanged" Collapsed="PageSectionChanged">
+                                <StackPanel>
+                                    <TextBlock Style="{StaticResource Label}" Text="Сетевой стек TUN"/>
+                                    <ComboBox x:Name="TunStackBox" Style="{StaticResource RoutingSelect}" SelectedIndex="0" Margin="0,0,0,12"
+                                              AutomationProperties.Name="Сетевой стек TUN">
+                                        <ComboBoxItem Content="Mixed · системный TCP и gVisor UDP"/>
+                                        <ComboBoxItem Content="System · системный стек"/>
+                                        <ComboBoxItem Content="gVisor · программный стек"/>
+                                    </ComboBox>
+                                    <TextBlock x:Name="TunStackNote" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,0,0,12"
+                                               Text="Выбор стека доступен для Mihomo и sing-box. Подходящий вариант зависит от сети и приложений."/>
+                                    <TextBlock Style="{StaticResource Label}" Text="MTU · пустое поле — по умолчанию"/>
+                                    <TextBox x:Name="TunMtuBox" MaxLength="4" Margin="0,0,0,8" AutomationProperties.Name="MTU TUN"/>
+                                    <TextBlock Text="От 1280 до 9000. Параметры TUN вступают в силу после переподключения VPN."
+                                               Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,0,0,18"/>
+                                    <TextBlock Style="{StaticResource Label}" Text="Мультиплексирование"/>
+                                    <ComboBox x:Name="MultiplexModeBox" Style="{StaticResource RoutingSelect}" SelectedIndex="0" Margin="0,0,0,12"
+                                              SelectionChanged="PerformanceModeChanged" AutomationProperties.Name="Режим мультиплексирования">
+                                        <ComboBoxItem Content="Как в подписке"/>
+                                        <ComboBoxItem Content="Выключено"/>
+                                        <ComboBoxItem Content="Включено для совместимых серверов"/>
+                                    </ComboBox>
+                                    <TextBlock Style="{StaticResource Label}" Text="Протокол · Mihomo и sing-box"/>
+                                    <ComboBox x:Name="MultiplexProtocolBox" Style="{StaticResource RoutingSelect}" SelectedIndex="0" Margin="0,0,0,12"
+                                              AutomationProperties.Name="Протокол мультиплексирования">
+                                        <ComboBoxItem Content="h2mux"/><ComboBoxItem Content="smux"/><ComboBoxItem Content="yamux"/>
+                                    </ComboBox>
+                                    <TextBlock Style="{StaticResource Label}" Text="Потоков на соединение"/>
+                                    <TextBox x:Name="MultiplexStreamsBox" Text="8" MaxLength="3" Margin="0,0,0,12"
+                                             AutomationProperties.Name="Число потоков мультиплексирования"/>
+                                    <TextBlock x:Name="MultiplexNote" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,0,0,16"/>
+                                    <Button x:Name="SavePerformanceButton" Content="Сохранить параметры" Click="SavePerformanceSettings" HorizontalAlignment="Left"/>
+                                </StackPanel>
+                            </Expander>
                             <Expander x:Name="UpdatesSection" Style="{StaticResource SettingsSection}"
                                       Header="Приложение и ядро" Tag="Обновления и режим разработчика" IsExpanded="False"
                                       Expanded="PageSectionChanged" Collapsed="PageSectionChanged">

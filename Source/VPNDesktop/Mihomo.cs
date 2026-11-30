@@ -124,6 +124,7 @@ internal sealed partial class Mihomo : IAsyncDisposable
             session = new Mihomo(directory, api, process, job, port, controller, secret, routing)
                 { localProxyGuard = localGuard, startupDiagnostics = diagnostics };
             await session.WaitReadyAsync(cancellationToken);
+            await session.CheckPerformanceSupportAsync(routing.Performance, cancellationToken);
             await session.VerifyAsync(routing, false, cancellationToken);
             if (preparedDirectory is null)
             {
@@ -247,12 +248,20 @@ internal sealed partial class Mihomo : IAsyncDisposable
     public async Task EnableTunAsync(CancellationToken cancellationToken)
     {
         tunRequested = true;
-        await SendTunControlAsync(api.BaseAddress!, api.DefaultRequestHeaders.Authorization, RoutingConfig.Tun(true), cancellationToken);
+        await SendTunControlAsync(api.BaseAddress!, api.DefaultRequestHeaders.Authorization, RoutingConfig.Tun(true, currentConfig.TunPerformance), cancellationToken);
         await VerifyTunAsync(true, cancellationToken);
     }
 
     public Task<int?> CheckMainRouteAsync(CancellationToken cancellationToken) =>
         CheckDelayAsync($"proxies/{RoutingConfig.Main}/delay", cancellationToken);
+
+    private async Task CheckPerformanceSupportAsync(PerformanceOptions performance, CancellationToken token)
+    {
+        if (performance.Multiplex == MultiplexMode.Subscription) return;
+        string version = await ReadVersionAsync(token);
+        if (!Version.TryParse(version.Split('-')[0], out var number) || number < new Version(1, 19, 34))
+            throw new IOException("Настройки мультиплексирования требуют Mihomo 1.19.34 или новее. Выберите комплектное ядро или обновите его.");
+    }
 
     public async Task<AutomaticRouteStatus?> ReadAutomaticRouteAsync(CancellationToken cancellationToken)
     {

@@ -10,7 +10,7 @@ namespace VPNDesktop;
 internal static class ProxyParameters
 {
     private const string Main = RoutingConfig.Main;
-    internal static Dictionary<string, object> Read(string content, string name)
+    internal static Dictionary<string, object> Read(string content, string name, PerformanceOptions? performance = null)
     {
         content = content.Trim().TrimStart('\uFEFF');
         if (ServerEndpoint.DecodeBase64(content) is { } decoded)
@@ -20,7 +20,7 @@ internal static class ProxyParameters
             var mapping = SubscriptionRouting.ReadProxyMappings(content)
                 .FirstOrDefault(proxy => Field(proxy, "name") == name);
             if (mapping is not null)
-                return FromYaml(mapping);
+                return FromYaml(mapping, performance);
         }
         catch (YamlException) { throw Unsupported(); }
 
@@ -38,7 +38,7 @@ internal static class ProxyParameters
         throw Unsupported();
     }
 
-    private static Dictionary<string, object> FromYaml(YamlMappingNode proxy)
+    private static Dictionary<string, object> FromYaml(YamlMappingNode proxy, PerformanceOptions? performance)
     {
         string Get(string key) => Field(proxy, key);
         string type = Get("type") switch
@@ -51,7 +51,7 @@ internal static class ProxyParameters
         if (proxy.Children.Keys.OfType<YamlScalarNode>().Any(key => key.Value is not
             ("name" or "type" or "server" or "port" or "udp" or "uuid" or "flow" or "network" or "tls" or "servername" or
              "sni" or "skip-cert-verify" or "client-fingerprint" or "reality-opts" or "ws-opts" or "grpc-opts" or "xhttp-opts" or "alpn" or
-             "username" or "password" or "cipher" or "alterId" or "packet-encoding")) ||
+             "username" or "password" or "cipher" or "alterId" or "packet-encoding" or "smux")) ||
             Get("packet-encoding") is not ("" or "xudp" or "packetaddr"))
             throw Unsupported();
 
@@ -75,10 +75,13 @@ internal static class ProxyParameters
         var xhttp = Child(proxy, "xhttp-opts") as YamlMappingNode;
         if (xhttp is not null)
         {
-            if (xhttp.Children.Keys.OfType<YamlScalarNode>().Any(key => key.Value is not ("host" or "path" or "mode")))
+            if (xhttp.Children.Keys.OfType<YamlScalarNode>().Any(key => key.Value is not ("host" or "path" or "mode" or "reuse-settings")))
                 throw Unsupported();
-            result["transport"] = new { type = "xhttp", host = Field(xhttp, "host"),
-                path = Field(xhttp, "path"), mode = Field(xhttp, "mode") is { Length: > 0 } mode ? mode : "auto" };
+            var xhttpTransport = new Dictionary<string, object> { ["type"] = "xhttp", ["host"] = Field(xhttp, "host"),
+                ["path"] = Field(xhttp, "path"), ["mode"] = Field(xhttp, "mode") is { Length: > 0 } mode ? mode : "auto" };
+            if (performance?.Multiplex is null or MultiplexMode.Subscription && Child(xhttp, "reuse-settings") is YamlMappingNode reuse)
+                xhttpTransport["xmux"] = ReadMuxFields(reuse, xhttp: true);
+            result["transport"] = xhttpTransport;
         }
         var ws = Child(proxy, "ws-opts") as YamlMappingNode;
         var grpc = Child(proxy, "grpc-opts") as YamlMappingNode;
@@ -89,6 +92,33 @@ internal static class ProxyParameters
             result["transport"] = transport;
         if (Get("network") == "xhttp" && xhttp is null)
             result["transport"] = new { type = "xhttp", host = "", path = "/", mode = "auto" };
+        if (performance?.Multiplex is null or MultiplexMode.Subscription && Child(proxy, "smux") is YamlMappingNode smux)
+            result["multiplex"] = ReadMuxFields(smux, xhttp: false);
+        return result;
+    }
+
+    private static Dictionary<string, object> ReadMuxFields(YamlMappingNode mapping, bool xhttp)
+    {
+        var result = new Dictionary<string, object>();
+        foreach (var pair in mapping.Children)
+        {
+            string key = (pair.Key as YamlScalarNode)?.Value ?? throw Unsupported();
+            string value = (pair.Value as YamlScalarNode)?.Value ?? throw Unsupported();
+            if (xhttp)
+            {
+                string target = key switch { "max-concurrency" => "maxConcurrency", "max-connections" => "maxConnections",
+                    "c-max-reuse-times" => "cMaxReuseTimes", "h-max-request-times" => "hMaxRequestTimes",
+                    "h-max-reusable-secs" => "hMaxReusableSecs", "h-keep-alive-period" => "hKeepAlivePeriod", _ => throw Unsupported() };
+                result[target] = key == "h-keep-alive-period" ? int.Parse(value, CultureInfo.InvariantCulture) : value;
+            }
+            else
+            {
+                if (key is not ("enabled" or "protocol" or "max-connections" or "min-streams" or "max-streams" or "padding"))
+                    throw Unsupported();
+                result[key.Replace('-', '_')] = key is "enabled" or "padding" ? bool.Parse(value)
+                    : key == "protocol" ? value : int.Parse(value, CultureInfo.InvariantCulture);
+            }
+        }
         return result;
     }
 

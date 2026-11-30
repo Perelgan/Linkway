@@ -25,6 +25,9 @@ internal sealed partial class Mihomo
     {
         var previous = currentConfig;
         var candidate = UnifiedRoutingPlan.Build(Port, controller, secret, source, node, sources, profile, bypassLan, network).Mihomo.WithLocalProxy(currentConfig.LocalProxy);
+        await CheckPerformanceSupportAsync(candidate.Performance, cancellationToken);
+        // Stack/MTU changes are deferred until reconnect, including later DNS/routing saves.
+        candidate.TunPerformance = previous.TunPerformance;
         try
         {
             await WriteProvidersAsync(directory, candidate, cancellationToken);
@@ -80,6 +83,7 @@ internal sealed partial class Mihomo
         {
             using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(20));
             var blocked = RoutingConfig.Blocked(Port, controller, secret).WithLocalProxy(currentConfig.LocalProxy);
+            blocked.TunPerformance = previous.TunPerformance;
             await ReloadAsync(blocked, deadline.Token);
             currentConfig = blocked;
         }

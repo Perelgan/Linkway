@@ -8,6 +8,8 @@ internal enum ServerStrategy { Manual, Fastest, Fallback, Balance }
 internal sealed record NetworkOptions(ServerStrategy Strategy = ServerStrategy.Manual, bool FakeIp = true,
     bool RefreshGeoData = false, string Resolvers = "", string DomainResolvers = "", string RuleSets = "")
 {
+    public PerformanceOptions Performance { get; init; } = new();
+
     public (string[] Resolvers, Dictionary<string, string[]> Policies) ParseDns(string fallback, string outbound)
     {
         var resolvers = Lines(Resolvers, 8).Select(Resolver).ToArray();

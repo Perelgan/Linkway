@@ -78,6 +78,13 @@ if (args.Length == 2 && args[0] == "--fake-ip")
     return;
 }
 
+if (args.Length >= 1 && args[0] == "--performance")
+{
+    try { await PerformanceChecks.RunAsync(args[1..]); }
+    catch (Exception error) { Console.Error.WriteLine(error); Environment.ExitCode = 1; }
+    return;
+}
+
 if (args.Contains("--ui", StringComparer.Ordinal))
 {
     int screenshots = Array.IndexOf(args, "--screenshots");

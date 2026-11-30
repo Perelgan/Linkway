@@ -35,6 +35,8 @@ internal sealed partial class RoutingConfig
     public List<string> Rules { get; } = [];
     public HashSet<string> GeoFiles { get; } = [];
     public bool UsesAutomaticServerSelection { get; private init; }
+    internal PerformanceOptions Performance { get; private set; } = new();
+    internal PerformanceOptions TunPerformance { get; set; } = new();
 
     private RoutingConfig(int port, int controller, string secret)
     {
@@ -65,22 +67,29 @@ internal sealed partial class RoutingConfig
         return this;
     }
 
-    public static Dictionary<string, object> Tun(bool enabled) => new()
+    public static Dictionary<string, object> Tun(bool enabled, PerformanceOptions? performance = null)
     {
-        ["enable"] = enabled,
-        ["device"] = TunDevice,
-        ["stack"] = "mixed",
-        ["auto-route"] = true,
-        ["auto-detect-interface"] = true,
-        ["strict-route"] = true,
-        ["dns-hijack"] = new[] { "any:53", "tcp://any:53" },
-        ["inet6-address"] = new[] { TunAddress6 }
-    };
+        performance ??= new();
+        performance.Validate();
+        var tun = new Dictionary<string, object>
+        {
+            ["enable"] = enabled,
+            ["device"] = TunDevice,
+            ["stack"] = performance.StackName,
+            ["auto-route"] = true,
+            ["auto-detect-interface"] = true,
+            ["strict-route"] = true,
+            ["dns-hijack"] = new[] { "any:53", "tcp://any:53" },
+            ["inet6-address"] = new[] { TunAddress6 }
+        };
+        if (performance.Mtu != 0) tun["mtu"] = performance.Mtu;
+        return tun;
+    }
 
     public string Payload(bool tun)
     {
         WithLocalProxy(LocalProxy);
-        configuration["tun"] = Tun(tun);
+        configuration["tun"] = Tun(tun, TunPerformance);
         // Mihomo reads the payload as YAML, which rejects JSON's escaped surrogate halves.
         return EscapedSurrogatePair().Replace(JsonSerializer.Serialize(configuration), static escape =>
             string.Concat(escape.Groups[1].Value,
@@ -139,8 +148,11 @@ internal sealed partial class RoutingConfig
         string? automaticTestUrl = null)
     {
         profile = profile is null ? RoutingProfile.Create("Основной") : RoutingProfiles.Upgrade(profile);
+        var performance = network?.Performance ?? new();
+        performance.Validate();
         var config = new RoutingConfig(port, controller, secret)
         {
+            Performance = performance, TunPerformance = performance,
             UsesAutomaticServerSelection = network?.Strategy == ServerStrategy.Fastest
         };
         var catalog = Catalog(sources.Prepend(primary));
@@ -338,7 +350,9 @@ internal sealed partial class RoutingConfig
                 string fingerprint = Hash(source.Content);
                 string filename = $"route-nodes-{fingerprint}.txt";
                 config.Files.TryAdd(filename, source.Content);
-                providers.Add(provider, new { type = "file", path = "./" + filename });
+                var providerConfig = new Dictionary<string, object> { ["type"] = "file", ["path"] = "./" + filename };
+                if (performance.MihomoOverride() is { } overrides) providerConfig["override"] = overrides;
+                providers.Add(provider, providerConfig);
             }
 
             alias ??= $"VPNDesktop-Server-{serverGroups.Count}";

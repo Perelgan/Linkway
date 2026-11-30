@@ -6,6 +6,7 @@ public partial class MainWindow
 {
     internal void UpdateNetworkSettingsControls(bool available, CoreKind core, bool reconnect)
     {
+        UpdatePerformanceControls(available, core);
         bool dnsSupported = core is CoreKind.Mihomo or CoreKind.SingBox;
         // Keep the section readable and expandable; restrict individual editors only.
         ServerStrategyBox.IsEnabled = available && dnsSupported;
@@ -35,15 +36,16 @@ public partial class MainWindow
         ResolversBox.Text = network.Resolvers;
         DomainResolversBox.Text = network.DomainResolvers;
         RuleSetsBox.Text = network.RuleSets;
+        LoadPerformanceSettings();
     }
 
     private async void SaveNetworkSettings(object sender, RoutedEventArgs e) => await RunAsync(async () =>
     {
         if (backgroundUnavailable)
             return;
-        var network = new NetworkOptions((ServerStrategy)ServerStrategyBox.SelectedIndex,
-            FakeIpToggle.IsChecked == true, GeoRefreshToggle.IsChecked == true,
-            ResolversBox.Text.Trim(), DomainResolversBox.Text.Trim(), RuleSetsBox.Text.Trim());
+        var network = (clientSettings.Network ?? new()) with { Strategy = (ServerStrategy)ServerStrategyBox.SelectedIndex,
+            FakeIp = FakeIpToggle.IsChecked == true, RefreshGeoData = GeoRefreshToggle.IsChecked == true,
+            Resolvers = ResolversBox.Text.Trim(), DomainResolvers = DomainResolversBox.Text.Trim(), RuleSets = RuleSetsBox.Text.Trim() };
         _ = network.ParseDns("https://1.1.1.1/dns-query", RoutingConfig.Main);
         _ = network.ParseRuleSets(RoutingConfig.Main).ToArray();
         if ((session?.Core ?? SelectedCore) == CoreKind.SingBox)
