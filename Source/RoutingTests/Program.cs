@@ -145,6 +145,14 @@ try
             .SequenceEqual(["v1.5-beta.10", "v1.5-beta.1", "v1.5.0"]) &&
         GitHubUpdates.ReadReleases(releases15, false).Single().Tag == "v1.5.0",
         "The 1.5 experimental series follows the stable release without changing the stable channel");
+    var promoted16 = JsonSerializer.SerializeToElement(new[]
+    {
+        Release("1.5.0"), Release("1.5.1-beta.33", prerelease: true), Release("1.6.0")
+    });
+    Require(new[] { false, true }.All(experimental =>
+        GitHubUpdates.OrderReleases(GitHubUpdates.ReadReleases(promoted16, experimental)).First() is
+            { Tag: "v1.6.0", Version.Prerelease: null, Version.DisplayName: "1.6" }),
+        "Stable 1.6 supersedes every 1.5 build in both update channels");
     var compatible = JsonSerializer.SerializeToElement(new[]
     {
         Release("1.4.5-beta.24", prerelease: true), Release("1.4-beta.24", prerelease: true),

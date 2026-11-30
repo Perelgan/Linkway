@@ -50,6 +50,13 @@ public partial class MainWindow
                     try
                     {
                         var updated = clientSettings.UseSessionProxy(credentials);
+                        if (!clientSettingsReadable)
+                        {
+                            // Keep the live session usable without overwriting an unreadable settings file.
+                            clientSettings = updated;
+                            Message.Text = "VPN продолжает работать. Настройки не удалось прочитать; исходный файл сохранён без изменений.";
+                            return;
+                        }
                         if (!ReferenceEquals(updated, clientSettings)) updated.Save();
                         clientSettings = updated;
                         localProxyCredentialsReady = true;

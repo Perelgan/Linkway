@@ -10,6 +10,7 @@ public partial class MainWindow
 {
     private static readonly UpdateVersion FirstBackgroundRelease = UpdateVersion.Parse("1.4.0-beta.17")!;
     private ClientSettings clientSettings = new();
+    private bool clientSettingsReadable;
     private bool settingsInitialized;
     private bool changingSections;
     private GitHubRelease[] cachedBuilds = [];
@@ -119,6 +120,7 @@ public partial class MainWindow
         try
         {
             clientSettings = ClientSettings.Load();
+            clientSettingsReadable = true;
             var secured = clientSettings.EnsureLocalProxy();
             if (!ReferenceEquals(secured, clientSettings)) secured.Save();
             clientSettings = secured;
@@ -181,7 +183,7 @@ public partial class MainWindow
         ConnectionCore.SelectedIndex = (int)(session?.Core ?? SelectedCore);
         SyncDashboardCore();
         ConnectionCoreNote.Visibility = alternative ? Visibility.Visible : Visibility.Collapsed;
-        ConnectionCoreNote.Text = "Экспериментальные режимы PROXY и TUN. " +
+        ConnectionCoreNote.Text = "Доступны режимы PROXY и TUN. " +
             "Ядро скачивается при первом подключении. Маршрутизация подписки преобразуется автоматически. " +
             ((session?.Core ?? SelectedCore) == CoreKind.SingBox ? "DNS можно изменить в разделе «DNS и выбор сервера»." :
                 "Расширенные настройки DNS этого адаптера пока недоступны.");

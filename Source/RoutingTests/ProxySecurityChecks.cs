@@ -166,6 +166,7 @@ internal static class ProxySecurityChecks
                     continue;
                 }
             }
+            await Scan(expectBlocked: false);
             using (var guard = WindowsKillSwitch.ProtectLocalPorts([port], [Environment.ProcessPath!, Path.Combine(Environment.SystemDirectory, "notepad.exe")]))
             {
                 using var allowed = new TcpClient(address.AddressFamily);
@@ -178,7 +179,7 @@ internal static class ProxySecurityChecks
             async Task Scan(bool expectBlocked)
             {
                 var start = new ProcessStartInfo("powershell.exe") { UseShellExecute = false, CreateNoWindow = true, RedirectStandardOutput = true, RedirectStandardError = true };
-                foreach (string arg in new[] { "-NoProfile", "-NonInteractive", "-Command", "$c = [Net.Sockets.TcpClient]::new(); try { $t = $c.ConnectAsync('" + address + "', " + port + "); if (!$t.Wait(1500)) { exit 2 }; exit 0 } catch { exit 2 } finally { $c.Dispose() }" }) start.ArgumentList.Add(arg);
+                foreach (string arg in new[] { "-NoProfile", "-NonInteractive", "-Command", "$c = [Net.Sockets.TcpClient]::new([Net.Sockets.AddressFamily]::" + address.AddressFamily + "); try { $t = $c.ConnectAsync('" + address + "', " + port + "); if (!$t.Wait(1500)) { exit 2 }; exit 0 } catch { exit 2 } finally { $c.Dispose() }" }) start.ArgumentList.Add(arg);
                 using var scanner = Process.Start(start)!;
                 await scanner.WaitForExitAsync(token);
                 if ((scanner.ExitCode != 0) != expectBlocked) throw new InvalidOperationException("Local-port guard failed to isolate another executable or restore access.");
