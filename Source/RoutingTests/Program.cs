@@ -149,7 +149,9 @@ try
         GitHubUpdates.ReadReleases(compatible, false).Single().Tag == "v1.5",
         "The updater accepts short tags, keeps legacy asset URLs and prefers a canonical tag for the same build number");
 
-    Require(RouteProbeTarget.Parse("https://пример.рф:8443/path?q=1") is { Host: "xn--e1afmkfd.xn--p1ai", Port: 8443 } &&
+    Require(RouteProbeTarget.Parse("") is { Host: "google.com", Port: 443 } &&
+        RouteProbeTarget.Parse("   ") is { Host: "google.com", Port: 443 } &&
+        RouteProbeTarget.Parse("https://пример.рф:8443/path?q=1") is { Host: "xn--e1afmkfd.xn--p1ai", Port: 8443 } &&
         RouteProbeTarget.Parse("[2001:db8::1]:443")?.Authority == "[2001:db8::1]:443" &&
         RouteProbeTarget.Parse("2001:db8::1")?.Authority == "[2001:db8::1]:443" &&
         RouteProbeTarget.Parse("http://example.org/")?.Port == 80 &&

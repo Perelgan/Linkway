@@ -12,6 +12,7 @@ namespace VPNDesktop;
 public partial class MainWindow : Window
 {
     private const int ParallelServerChecks = 4;
+    private const string GuardedServerCheckNote = "Kill Switch включён: проверка серверов в обход VPN отключена.";
     private readonly ProfileStore store = new();
     private readonly CancellationTokenSource lifetime = new();
     private readonly DispatcherTimer watchdog = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -215,6 +216,9 @@ public partial class MainWindow : Window
 
     private void UpdateControls()
     {
+        Message.IsBusy = busy;
+        if (!killSwitch && ServerListSummary.Text == GuardedServerCheckNote)
+            ServerListSummary.Text = $"Серверов: {NodesList.Items.Count}";
         UpdateLocalProxyControls();
         bool connected = session is not null;
         bool hasServers = NodesList.HasItems;
@@ -588,7 +592,7 @@ public partial class MainWindow : Window
             return;
         if (killSwitch)
         {
-            ServerListSummary.Text = "Kill Switch блокирует прямую проверку серверов.";
+            ServerListSummary.Text = GuardedServerCheckNote;
             return;
         }
 

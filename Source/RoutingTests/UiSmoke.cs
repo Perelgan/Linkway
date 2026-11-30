@@ -81,6 +81,7 @@ internal static class UiSmoke
                 VerifyDnsEditors(window);
                 VerifyLocalProxyDeveloperControls(window);
                 VerifyReconnectWithoutListSelection(window);
+                VerifyTransientMessage(window);
                 CabinetUiFixture.Verify(window);
                 SupportUiFixture.Verify(window);
                 if (screenshotDirectory is not null)
@@ -94,6 +95,42 @@ internal static class UiSmoke
         thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
         return completion.Task;
+    }
+
+    private static void VerifyTransientMessage(MainWindow window)
+    {
+        var message = (TransientMessage)window.FindName("Message");
+        var originalDelay = message.AutoHideDelay;
+        try
+        {
+            message.AutoHideDelay = TimeSpan.FromMilliseconds(150);
+            message.Text = "Адаптер TUN запущен.";
+            PumpUi(300);
+            if (message.Text.Length != 0 || message.Parent is not Border { Visibility: Visibility.Collapsed })
+                throw new InvalidOperationException("Completed notification did not clear and collapse its bottom bar.");
+
+            message.IsBusy = true;
+            message.Text = "Выполняется операция…";
+            PumpUi(300);
+            if (message.Text.Length == 0)
+                throw new InvalidOperationException("An operation's progress message disappeared while busy.");
+            message.IsBusy = false;
+            PumpUi(300);
+            if (message.Text.Length != 0)
+                throw new InvalidOperationException("Notification did not expire after completing the operation.");
+
+            message.Text = "Первое уведомление";
+            PumpUi(70);
+            message.Text = "Новое уведомление";
+            PumpUi(100);
+            if (message.Text != "Новое уведомление")
+                throw new InvalidOperationException("The previous notification's timer cleared a newer notification.");
+            PumpUi(200);
+            if (message.Text.Length != 0)
+                throw new InvalidOperationException("The replacement notification did not expire.");
+            Console.WriteLine("PASS Notification expiry collapses the bottom bar, preserves busy progress and restarts for newer messages");
+        }
+        finally { message.Text = ""; message.AutoHideDelay = originalDelay; message.IsBusy = false; }
     }
 
     private static void VerifySettingsLayout(MainWindow window)

@@ -858,11 +858,12 @@
                                         Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="0,0,0,12"/>
                                     <StackPanel Margin="0,0,0,12">
                                         <TextBox x:Name="ProbeRouteInput" AutomationProperties.Name="Домен, IP-адрес или URL"
-                                            ToolTip="Домен, IP-адрес или URL" MaxLength="2048" KeyDown="ProbeRouteKeyDown"/>
+                                                 ToolTip="Если поле пустое, проверяется google.com."
+                                                 MaxLength="2048" KeyDown="ProbeRouteKeyDown"/>
                                         <Button x:Name="ProbeRouteButton" Content="Проверить маршрут"
                                             Click="RunRouteProbe" HorizontalAlignment="Left" Margin="0,12,0,0"/>
                                     </StackPanel>
-                                    <TextBlock x:Name="ProbeRouteOutput" Text="Введите домен, IP-адрес или URL."
+                                    <TextBlock x:Name="ProbeRouteOutput" Text="По умолчанию проверяется google.com."
                                         AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" Foreground="{DynamicResource Muted}"/>
                                 </StackPanel>
                             </Expander>
@@ -1245,7 +1246,7 @@
                         </Style.Triggers>
                     </Style>
                 </Border.Style>
-                <TextBlock x:Name="Message" Text="" Foreground="{DynamicResource Muted}" MinHeight="18"
+                <local:TransientMessage x:Name="Message" Text="" Foreground="{DynamicResource Muted}" MinHeight="18"
                            TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
             </Border>
         </Grid>

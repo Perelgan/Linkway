@@ -12,12 +12,13 @@ internal sealed record RouteProbeResult(string? Policy, string? Rule, string? Ou
 
 internal sealed record RouteProbeTarget(string Host, int Port)
 {
+    internal const string DefaultHost = "google.com";
     public string Authority => IPAddress.TryParse(Host, out var address) &&
         address.AddressFamily == AddressFamily.InterNetworkV6 ? $"[{Host}]:{Port}" : $"{Host}:{Port}";
 
     public static RouteProbeTarget? Parse(string? text)
     {
-        string input = text?.Trim() ?? "";
+        string input = string.IsNullOrWhiteSpace(text) ? DefaultHost : text.Trim();
         if (input.Contains(':') && !input.Contains('%') && IPAddress.TryParse(input, out var literal) &&
             literal.AddressFamily == AddressFamily.InterNetworkV6)
             return new(literal.ToString(), 443);
