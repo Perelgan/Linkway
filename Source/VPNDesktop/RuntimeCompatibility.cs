@@ -15,13 +15,13 @@ internal static class RuntimeCompatibility
     internal static bool SupportsPreparedStartup(string version) => UpdateVersion.Parse(version) is { } parsed &&
         parsed.CompareTo(UpdateVersion.Parse("1.6-beta.2")) >= 0;
 
-    // Bump these only for configuration changes that require a fresh session host.
+    // Bump these for configuration or network protection changes requiring a fresh host.
     // UI changes do not affect runtime compatibility; core/driver changes are hashed.
     internal static string Revision(CoreKind core) => core switch
     {
-        CoreKind.Mihomo => "mihomo-config-3",
-        CoreKind.SingBox => "sing-box-config-2",
-        CoreKind.Xray => "xray-config-2",
+        CoreKind.Mihomo => "mihomo-config-3-network-control-1",
+        CoreKind.SingBox => "sing-box-config-2-network-control-1",
+        CoreKind.Xray => "xray-config-2-network-control-1",
         _ => throw new IOException("Неизвестное ядро VPN.")
     };
 
@@ -67,7 +67,10 @@ internal static class RuntimeCompatibility
     internal static string LegacyRevision(string version, CoreKind core)
     {
         // Published hosts before beta.2 did not report a runtime stamp.
-        if (version == "1.6-beta.1") return Revision(core);
+        if (version == "1.6-beta.1") return core switch
+        {
+            CoreKind.Mihomo => "mihomo-config-3", CoreKind.SingBox => "sing-box-config-2", _ => "xray-config-2"
+        };
         if (core == CoreKind.Mihomo && version == "1.6.1") return "mihomo-config-2";
         return core switch { CoreKind.Mihomo => "mihomo-config-1", CoreKind.SingBox => "sing-box-config-1", _ => "xray-config-1" };
     }

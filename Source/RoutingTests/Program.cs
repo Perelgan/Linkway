@@ -7,6 +7,13 @@ using System.Text.Json;
 using System.Xml.Linq;
 using VPNDesktop;
 
+if (args.Contains("--network-control", StringComparer.Ordinal))
+{
+    try { await NetworkControlChecks.RunAsync(args.Contains("--wfp", StringComparer.Ordinal)); }
+    catch (Exception error) { Console.Error.WriteLine(error); Environment.ExitCode = 1; }
+    return;
+}
+
 if (args.Length >= 2 && args[0] == "--direct-server-check")
 {
     try { await DirectServerCheckChecks.RunAsync(args[1], args.Contains("--wfp", StringComparer.Ordinal)); }

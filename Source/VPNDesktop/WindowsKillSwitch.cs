@@ -85,6 +85,7 @@ internal sealed partial class WindowsKillSwitch : ISessionGuard
             {
                 var layer = new Sublayer { Key = sublayer, Weight = ushort.MaxValue, Display = new() { Name = name } };
                 Check(FwpmSubLayerAdd0(engine, ref layer, IntPtr.Zero), "создать правила Kill Switch");
+                InstallNetworkControl();
                 foreach (var (key, _) in Layers)
                 {
                     AddFilter(key, Permit, 15, new Condition(Flags, FlagsAllSet, new(UInt32, (IntPtr)Loopback)));

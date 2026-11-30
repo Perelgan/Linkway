@@ -28,7 +28,7 @@ internal static class RuntimeReplacementChecks
                 Require(original == RuntimeCompatibility.Fingerprint(scratch, core, false, RuntimeCompatibility.Revision(core)) &&
                     tun != RuntimeCompatibility.Fingerprint(scratch, core, true, RuntimeCompatibility.Revision(core)), "Driver changes must affect TUN sessions only.");
             }
-            Require(RuntimeCompatibility.LegacyRevision("1.6-beta.1", CoreKind.Mihomo) == RuntimeCompatibility.Revision(CoreKind.Mihomo) &&
+            Require(RuntimeCompatibility.LegacyRevision("1.6-beta.1", CoreKind.Mihomo) != RuntimeCompatibility.Revision(CoreKind.Mihomo) &&
                 RuntimeCompatibility.LegacyRevision("1.6.1", CoreKind.Mihomo) != RuntimeCompatibility.Revision(CoreKind.Mihomo),
                 "Legacy sessions must detect configuration changes without reconnecting UI-only updates.");
             Console.WriteLine("PASS runtime identity: three cores, configuration revisions, unchanged UI files, TUN-only driver changes and legacy compatibility");
