@@ -26,14 +26,14 @@ internal sealed class VpnSessionClient(HostedConnection connection)
 
     public static Task<HostedAttachment> AttachAsync(CancellationToken token) => SendAsync<HostedAttachment>(new("attach"), token);
     public static Task<HostedStatus> StatusAsync(CancellationToken token) => SendAsync<HostedStatus>(new("status"), token);
-    public static async Task<HostedStatus> StopAsync(bool preserveGuard, CancellationToken token)
+    public static async Task<HostedStatus> StopAsync(bool preserveGuard, CancellationToken token, bool reapRuntime = true)
     {
         var status = await SendAsync<HostedStatus>(new("stop", Flag: preserveGuard), token);
         if (!preserveGuard)
         {
             while (HostProtocol.Exists())
                 await Task.Delay(40, token);
-            await Task.Run(HostRuntime.Reap, token);
+            if (reapRuntime) await Task.Run(HostRuntime.Reap, token);
         }
         return status;
     }
@@ -52,6 +52,9 @@ internal sealed class VpnSessionClient(HostedConnection connection)
         await HostRuntime.EnsureAsync(token, configuration.Core);
         return await SendAsync<HostedAttachment>(new(configuration.Core == CoreKind.Xray ? "start-xray" : alternate ? "start-sing-box" : "start", configuration), token, save);
     }
+
+    internal static Task<HostedAttachment> StartPreparedAsync(HostedConfiguration configuration, CancellationToken token) =>
+        SendAsync<HostedAttachment>(new(configuration.Core switch { CoreKind.Xray => "start-xray", CoreKind.SingBox => "start-sing-box", _ => "start" }, configuration), token, () => { });
 
     public async Task ApplyRoutingAsync(HostedConfiguration configuration, Action save, CancellationToken token) =>
         connection = await SendAsync<HostedConnection>(new("apply", configuration), token, save);

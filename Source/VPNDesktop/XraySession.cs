@@ -24,7 +24,7 @@ internal sealed class XraySession(Process process, ProcessJob job, HttpClient me
         var (port, controller) = Mihomo.GetPorts();
         var plan = UnifiedRoutingPlan.Build(port, controller, "", config.Source.Restore(), config.Node,
             config.Sources.Select(source => source.Restore()), config.Routing, config.BypassLan, config.Network);
-        var sets = await UnifiedRuleSets.LoadAsync(plan, token);
+        var sets = config.PreparedRuleSets ?? await UnifiedRuleSets.LoadAsync(plan, token);
         string payload = XrayConfig.Build(config, port, controller, sets);
         string path = Path.Combine(runtime, "xray-" + Guid.NewGuid().ToString("N") + ".json");
         var job = new ProcessJob();

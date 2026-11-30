@@ -9,6 +9,20 @@ import (
 )
 
 func main() {
+	if len(os.Args) == 2 && os.Args[1] == "--restore-network" {
+		if err := recoveryEntry(false, ""); err != nil {
+			showError(err.Error())
+			os.Exit(1)
+		}
+		return
+	}
+	if len(os.Args) == 3 && os.Args[1] == "--restore-network-elevated" {
+		if err := recoveryEntry(true, os.Args[2]); err != nil {
+			showError(err.Error())
+			os.Exit(1)
+		}
+		return
+	}
 	if len(os.Args) == 3 && os.Args[1] == "--install-update" {
 		installed, err := installUpdate(os.Args[2])
 		if err != nil {
@@ -22,7 +36,11 @@ func main() {
 		return
 	}
 	if err := startApplication(); err != nil {
-		showError("Не удалось запустить Linkway. Убедитесь, что папка Libraries находится рядом с VPNDesktop.exe.\n\n" + err.Error())
+		if askRecovery("Не удалось запустить Linkway.\n\n" + err.Error() + "\n\nВосстановить обычный интернет? VPN Linkway будет остановлен и блокировка снята.") {
+			if recoveryErr := recoveryEntry(true, ""); recoveryErr != nil {
+				showError(recoveryErr.Error())
+			}
+		}
 		os.Exit(1)
 	}
 }

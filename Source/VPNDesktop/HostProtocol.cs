@@ -21,10 +21,13 @@ internal sealed record HostedConfiguration(HostedSource Source, string Node, Hos
 {
     public LocalProxyCredentials LocalProxy { get; init; } = LocalProxyCredentials.Generate();
     public string? ClientExecutable { get; init; }
+    public bool PreparedRouting { get; init; }
+    public IReadOnlyDictionary<string, string[]>? PreparedRuleSets { get; init; }
 }
 
 internal sealed record HostedConnection(HostedSource Source, string Node, bool Tun, int Port, DateTimeOffset Started,
-    string CoreVersion, bool AutomaticStatusSupported = false, CoreKind Core = CoreKind.Mihomo, LocalProxyCredentials? LocalProxy = null);
+    string CoreVersion, bool AutomaticStatusSupported = false, CoreKind Core = CoreKind.Mihomo, LocalProxyCredentials? LocalProxy = null,
+    RuntimeStamp? Runtime = null);
 internal sealed record AutomaticRouteStatus(string? Server, int? Delay, int Available, int Total, string[] Failed);
 internal sealed record HostedStatus(bool Connected, bool Guard);
 internal sealed record HostedAttachment(HostedStatus Status, HostedConnection? Connection);

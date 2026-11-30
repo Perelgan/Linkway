@@ -34,6 +34,13 @@ public partial class MainWindow
 
     private async Task RestoreBackgroundSessionAsync()
     {
+        if (await Task.Run(UpdateGuardClient.HasOrphanedGuard, lifetime.Token))
+        {
+            runtimeUpdateGuard = new UpdateGuardClient.Orphaned();
+            killSwitch = true;
+            Message.Text = "Обнаружено незавершённое переподключение после обновления. Сеть остаётся заблокированной. Нажмите «Восстановить сеть» для разрешения обычного интернета.";
+            return;
+        }
         if (HostProtocol.Exists())
         {
             await TryAttachAfterFailureAsync();
@@ -60,6 +67,7 @@ public partial class MainWindow
                         if (!ReferenceEquals(updated, clientSettings)) updated.Save();
                         clientSettings = updated;
                         localProxyCredentialsReady = true;
+                        if (await ReconnectUpdatedRuntimeAsync(attached)) return;
                         Message.Text = "Фоновое подключение VPN активно.";
                     }
                     catch (Exception)
@@ -142,6 +150,7 @@ public partial class MainWindow
 
     private async Task PollBackgroundSessionAsync()
     {
+        if (runtimeUpdateGuard is not null) return;
         var core = session;
         if (core is null && !killSwitch)
             return;
@@ -164,7 +173,7 @@ public partial class MainWindow
         if (closing || busy || session != core)
             return;
 
-        killSwitch = status.Guard;
+        killSwitch = status.Guard || runtimeUpdateGuard is not null;
         if (core is null)
         {
             if (!killSwitch)

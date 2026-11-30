@@ -190,7 +190,9 @@ public partial class MainWindow
         KillSwitchToggle.IsEnabled = idle && !connected && !killSwitch && !backgroundUnavailable && TunMode.IsChecked == true;
         KillSwitchRelease.IsEnabled = idle && !connected && killSwitch;
         KillSwitchRelease.Visibility = !connected && killSwitch ? Visibility.Visible : Visibility.Collapsed;
-        KillSwitchNote.Text = killSwitch
+        KillSwitchNote.Text = runtimeUpdateGuard is not null
+            ? "Ошибка обновления: сеть остаётся заблокированной до ручного восстановления. Если окно не запускается, используйте ярлык «Linkway — восстановление сети»."
+            : killSwitch
             ? connected ? "Активен. Windows блокирует соединения приложений вне адаптера TUN."
                 : "Соединение прервано. Блокировка снимется автоматически в течение 30 секунд; её можно снять сейчас."
             : "Для режима TUN. Защищает при обрыве соединения до 30 секунд. Ошибка подключения снимает блокировку сразу. После снятия трафик может идти напрямую.";
@@ -209,6 +211,7 @@ public partial class MainWindow
 
     private async void ReleaseKillSwitch(object sender, RoutedEventArgs e) => await RunAsync(async () =>
     {
+        if (runtimeUpdateGuard is not null) { StartNetworkRecovery(); return; }
         if (session is null && killSwitch)
         {
             retryAt = null;

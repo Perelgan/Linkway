@@ -63,7 +63,7 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'LICENSE-Lucide.txt') -Destinati
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'LICENSE-YamlDotNet.txt') -Destination $licenses
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\README.md') -Destination $bundle
 
-$launcherSources = @((Join-Path $PSScriptRoot 'Launcher\main.go'), (Join-Path $PSScriptRoot 'Launcher\update.go'), (Join-Path $PSScriptRoot 'Launcher\update_files.go'))
+$launcherSources = @((Join-Path $PSScriptRoot 'Launcher\main.go'), (Join-Path $PSScriptRoot 'Launcher\update.go'), (Join-Path $PSScriptRoot 'Launcher\update_files.go'), (Join-Path $PSScriptRoot 'Launcher\network_recovery.go'))
 go build -trimpath -ldflags '-H windowsgui -s -w' -o (Join-Path $bundle 'VPNDesktop.exe') @launcherSources
 if ($LASTEXITCODE -ne 0) { throw 'Go launcher build failed' }
 & (Join-Path $PSScriptRoot 'Launcher/Set-Icon.ps1') -Executable (Join-Path $bundle 'VPNDesktop.exe') `

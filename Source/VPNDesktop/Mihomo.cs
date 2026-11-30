@@ -53,11 +53,13 @@ internal sealed partial class Mihomo : IAsyncDisposable
 
     internal static Task<Mihomo> StartHostedAsync(Profile source, string node, Profile[] sources, RoutingProfile? profile,
         bool bypassLan, NetworkOptions? network, string runtimeDirectory, CancellationToken cancellationToken,
-        LocalProxyCredentials? credentials = null, bool protectLocalPorts = false, string? clientExecutable = null) =>
+        LocalProxyCredentials? credentials = null, bool protectLocalPorts = false, string? clientExecutable = null,
+        bool preparedRouting = false) =>
         StartAsync((port, controller, secret) => UnifiedRoutingPlan.Build(port, controller, secret,
             source, node, sources, profile, bypassLan, network).Mihomo, cancellationToken, runtimeDirectory,
+            preparedDirectory: preparedRouting ? Path.Combine(runtimeDirectory, "prepared-routing") : null,
             executablePath: Path.Combine(runtimeDirectory, "mihomo.exe"), credentials: credentials,
-            protectLocalPorts: protectLocalPorts, clientExecutable: clientExecutable);
+            protectLocalPorts: protectLocalPorts, clientExecutable: clientExecutable, activatePrepared: preparedRouting);
 
     internal async Task<string> ReadVersionAsync(CancellationToken token)
     {
@@ -68,7 +70,7 @@ internal sealed partial class Mihomo : IAsyncDisposable
     private static async Task<Mihomo> StartAsync(Func<int, int, string, RoutingConfig> makeConfig,
         CancellationToken cancellationToken, string? sessionRoot = null, string? preparedDirectory = null,
         string? executablePath = null, LocalProxyCredentials? credentials = null,
-        bool protectLocalPorts = false, string? clientExecutable = null)
+        bool protectLocalPorts = false, string? clientExecutable = null, bool activatePrepared = false)
     {
         executablePath ??= MihomoVersions.Active.Executable;
         if (!File.Exists(executablePath))
@@ -126,7 +128,7 @@ internal sealed partial class Mihomo : IAsyncDisposable
             await session.WaitReadyAsync(cancellationToken);
             await session.CheckPerformanceSupportAsync(routing.Performance, cancellationToken);
             await session.VerifyAsync(routing, false, cancellationToken);
-            if (preparedDirectory is null)
+            if (preparedDirectory is null || activatePrepared)
             {
                 _ = session.PrimeAutomaticRouteAsync(routing);
                 CacheRemoteRules(directory, routing);

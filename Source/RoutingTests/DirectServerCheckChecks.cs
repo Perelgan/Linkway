@@ -78,7 +78,8 @@ internal static class DirectServerCheckChecks
                 var guard = new FakeGuard();
                 var core = new FakeCore(kind);
                 var host = new VpnSessionHost(pipeName, scratch, _ => { }, () => { }, _ => guard,
-                    () => { }, (_, _, _) => Task.FromResult<IAlternativeCore>(core));
+                    () => { }, (_, _, _) => Task.FromResult<IAlternativeCore>(core),
+                    readRuntime: (_, _) => new("fixture", scratch, "test"));
                 var serving = host.ServeAsync();
                 var source = HostedSource.From(new Profile(Guid.NewGuid(), "Fixture", null, "",
                     [new Node("Fixture", "Http")], "Fixture"));

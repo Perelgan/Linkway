@@ -41,7 +41,7 @@ internal static class NetworkSafetyChecks
             {
                 if (failStart) throw new IOException("Injected startup failure");
                 var core = new FakeCore { FailDispose = failDispose }; cores.Add(core); return Task.FromResult<IAlternativeCore>(core);
-            });
+            }, readRuntime: (_, _) => new("fixture", runtime, "test"));
         var serving = host.ServeAsync();
         var profile = new Profile(Guid.NewGuid(), "Fixture", null, "", [new Node("Fixture", "Http")], "Fixture");
         var source = HostedSource.From(profile);

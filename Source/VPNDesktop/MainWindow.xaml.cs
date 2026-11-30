@@ -245,9 +245,11 @@ public partial class MainWindow : Window
         ProxyMode.IsEnabled = editable && !killSwitch && !backgroundUnavailable;
         TunMode.IsEnabled = ProxyMode.IsEnabled;
         BypassLan.IsEnabled = idle && !backgroundUnavailable && !AlternativeSession;
-        ConnectButton.Visibility = connected || hasServers ? Visibility.Visible : Visibility.Collapsed;
+        RuntimeRecoveryButton.Visibility = runtimeUpdateGuard is not null ? Visibility.Visible : Visibility.Collapsed;
+        RuntimeRecoveryButton.IsEnabled = idle && runtimeUpdateGuard is not null;
+        ConnectButton.Visibility = connected || hasServers || runtimeUpdateGuard is not null ? Visibility.Visible : Visibility.Collapsed;
         ServerSelection.Visibility = hasServers ? Visibility.Visible : Visibility.Collapsed;
-        ConnectButton.IsEnabled = idle && !backgroundUnavailable && (connected || SelectedServer is not null);
+        ConnectButton.IsEnabled = idle && !backgroundUnavailable && (connected || SelectedServer is not null || runtimeUpdateGuard is not null);
         OpenImportButton.Visibility = hasServers ? Visibility.Collapsed : Visibility.Visible;
         OpenImportButton.IsEnabled = editableProfiles;
         BulkCheckButton.IsEnabled = serverCheckCancellation is { } ping
@@ -261,7 +263,7 @@ public partial class MainWindow : Window
         AutomationProperties.SetName(BulkCheckButton, BulkCheckText.Text);
         BulkCheckIcon.Data = (Geometry)FindResource(serverCheckCancellation is null ? "LucideActivity" : "LucideStop");
         ProfilesLocked.Visibility = SettingsLocked.Visibility = connected ? Visibility.Visible : Visibility.Collapsed;
-        string connectionAction = connected ? "Отключить" : "Подключить";
+        string connectionAction = runtimeUpdateGuard is not null ? "Восстановить сеть" : connected ? "Отключить" : "Подключить";
         AutomationProperties.SetName(ConnectButton, connectionAction);
         ConnectButton.ToolTip = connectionAction;
         if (connected)
@@ -465,6 +467,11 @@ public partial class MainWindow : Window
     {
         AnimateConnectionButton();
         startupRetryUntil = null;
+        if (runtimeUpdateGuard is not null)
+        {
+            StartNetworkRecovery();
+            return;
+        }
         if (session is not null)
         {
             retryAt = null;
@@ -480,6 +487,8 @@ public partial class MainWindow : Window
 
     private async Task ConnectServerAsync(ServerChoice? server)
     {
+        if (runtimeUpdateGuard is not null)
+            throw new IOException("Сеть заблокирована после ошибки обновления. Сначала нажмите кнопку восстановления сети.");
         if (backgroundUnavailable || session is not null || server is null)
             return;
         if (!localProxyCredentialsReady)
@@ -708,6 +717,12 @@ public partial class MainWindow : Window
             WindowsProxy.Restore();
             killSwitch = false;
         }
+        if (!preserveKillSwitch)
+        {
+            runtimeUpdateGuard?.Dispose();
+            runtimeUpdateGuard = null;
+        }
+        killSwitch |= runtimeUpdateGuard is not null;
         ClearBackgroundSession(preserveKillSwitch);
     }
 
@@ -747,6 +762,15 @@ public partial class MainWindow : Window
         UpdateControls();
         while (busy)
             await Task.Delay(40);
+        if (runtimeUpdateGuard is not null && action == WindowCloseAction.Disconnect && !systemEnding)
+        {
+            closing = false;
+            UpdateControls();
+            try { StartNetworkRecovery(); }
+            catch (Exception error) when (error is IOException or System.ComponentModel.Win32Exception)
+            { Message.Text = "Не удалось запустить восстановление. Используйте ярлык «Linkway — восстановление сети» от имени администратора."; }
+            return;
+        }
         if (action == WindowCloseAction.Disconnect)
         {
             try { await StopAsync(); }

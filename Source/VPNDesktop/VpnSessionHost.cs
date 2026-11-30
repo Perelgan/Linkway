@@ -6,7 +6,8 @@ namespace VPNDesktop;
 
 internal sealed class VpnSessionHost(string pipeName, string runtimeDirectory, Action<int> enableProxy, Action restoreProxy,
     Func<string, ISessionGuard>? createGuard = null, Action? checkTun = null,
-    Func<HostedConfiguration, string, CancellationToken, Task<IAlternativeCore>>? startAlternative = null)
+    Func<HostedConfiguration, string, CancellationToken, Task<IAlternativeCore>>? startAlternative = null,
+    Func<CoreKind, bool, RuntimeStamp>? readRuntime = null)
 {
     private readonly SemaphoreSlim change = new(1);
     private readonly CancellationTokenSource lifetime = new();
@@ -154,6 +155,7 @@ internal sealed class VpnSessionHost(string pipeName, string runtimeDirectory, A
                     guard?.Dispose();
                     guard = null;
                     guardReleaseAt = null;
+                    var runtimeStamp = readRuntime?.Invoke(config.Core, config.Tun) ?? RuntimeCompatibility.Read(runtimeDirectory, config.Core, config.Tun);
 
                     if (request.Command is "start-sing-box" or "start-xray")
                     {
@@ -182,7 +184,7 @@ internal sealed class VpnSessionHost(string pipeName, string runtimeDirectory, A
                         stage = "сохранение сеанса";
                         await ConfirmAsync(pipe, token);
                         connection = new(config.Source, config.Node, config.Tun, alternate.Port, DateTimeOffset.Now,
-                            alternate.Version, Core: alternate.Kind, LocalProxy: config.LocalProxy);
+                            alternate.Version, Core: alternate.Kind, LocalProxy: config.LocalProxy, Runtime: runtimeStamp);
                         return new HostedAttachment(Status(), connection);
                     }
                     if (config.Core != CoreKind.Mihomo)
@@ -190,7 +192,8 @@ internal sealed class VpnSessionHost(string pipeName, string runtimeDirectory, A
 
                     stage = "запуск Mihomo";
                     var candidate = await Mihomo.StartHostedAsync(source, config.Node, sources, config.Routing,
-                        config.BypassLan, config.Network, runtimeDirectory, token, config.LocalProxy, config.Tun, config.ClientExecutable);
+                        config.BypassLan, config.Network, runtimeDirectory, token, config.LocalProxy, config.Tun, config.ClientExecutable,
+                        preparedRouting: config.PreparedRouting);
                     core = candidate;
                     string version = await candidate.ReadVersionAsync(token);
                     if (config.Tun)
@@ -214,7 +217,7 @@ internal sealed class VpnSessionHost(string pipeName, string runtimeDirectory, A
                     stage = "сохранение сеанса";
                     await ConfirmAsync(pipe, token);
                     connection = new(config.Source, config.Node, config.Tun, candidate.Port, DateTimeOffset.Now, version,
-                        AutomaticStatusSupported: true, LocalProxy: candidate.LocalProxy);
+                        AutomaticStatusSupported: true, LocalProxy: candidate.LocalProxy, Runtime: runtimeStamp);
                     return new HostedAttachment(Status(), connection);
                 }
                 catch (Exception error)

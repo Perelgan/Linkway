@@ -39,6 +39,16 @@ internal static class Bootstrap
                 VpnSessionHost.Run();
             return;
         }
+        if (args is [UpdateGuardClient.Argument, string corePath, string pipeName])
+        {
+            if (string.Equals(Path.GetFileName(Environment.ProcessPath), UpdateGuardClient.Executable, StringComparison.OrdinalIgnoreCase) &&
+                UpdateGuardServer.ValidTarget(AppContext.BaseDirectory, corePath, pipeName))
+            {
+                try { UpdateGuardServer.RunAsync(AppContext.BaseDirectory, corePath, pipeName).GetAwaiter().GetResult(); }
+                catch { Environment.ExitCode = 1; }
+            }
+            return;
+        }
         RunApplication();
     }
 

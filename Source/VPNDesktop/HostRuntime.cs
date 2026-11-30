@@ -30,6 +30,7 @@ internal static class HostRuntime
             try
             {
                 using (File.Open(Path.Combine(folder, "session-host.lock"), FileMode.OpenOrCreate, FileAccess.Write, FileShare.None)) { }
+                using (File.Open(Path.Combine(folder, "update-guard.lock"), FileMode.OpenOrCreate, FileAccess.Write, FileShare.None)) { }
                 Directory.Delete(folder, recursive: true);
             }
             catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
@@ -40,7 +41,12 @@ internal static class HostRuntime
     {
         if (HostProtocol.Exists())
             return;
+        string runtime = await PrepareAsync(token, kind);
+        await StartPreparedAsync(runtime, token);
+    }
 
+    internal static async Task<string> PrepareAsync(CancellationToken token, CoreKind kind)
+    {
         string runtime = Path.Combine(Root, HostProtocol.RuntimePrefix + Guid.NewGuid().ToString("N"));
         string appExecutable = Environment.ProcessPath
             ?? throw new IOException("Не удалось определить путь фонового процесса Linkway.");
@@ -63,6 +69,7 @@ internal static class HostRuntime
             }
             File.Copy(appExecutable, Path.Combine(runtime, HostExecutable));
             File.Copy(appExecutable, Path.Combine(runtime, DirectServerCheck.ExecutableName));
+            File.Copy(appExecutable, Path.Combine(runtime, UpdateGuardClient.Executable));
             File.Copy(core, Path.Combine(runtime, "mihomo.exe"));
             string driver = Path.Combine(Path.GetDirectoryName(core)!, "wintun.dll");
             if (File.Exists(driver))
@@ -75,7 +82,14 @@ internal static class HostRuntime
                     File.Copy(Path.Combine(XrayInstallation.DirectoryPath, name), Path.Combine(runtime, name), overwrite: true);
         }, token);
         token.ThrowIfCancellationRequested();
+        return runtime;
+    }
 
+    internal static async Task StartPreparedAsync(string runtime, CancellationToken token)
+    {
+        if (!IsSnapshot(runtime) || (File.GetAttributes(runtime) & FileAttributes.ReparsePoint) != 0)
+            throw new IOException("Недопустимый каталог фонового процесса Linkway.");
+        if (HostProtocol.Exists()) throw new IOException("Предыдущий фоновый процесс ещё работает.");
         var start = new ProcessStartInfo(Path.Combine(runtime, HostExecutable))
         {
             UseShellExecute = false,

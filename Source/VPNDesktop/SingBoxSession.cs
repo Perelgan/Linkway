@@ -29,7 +29,7 @@ internal sealed class SingBoxSession(Process process, ProcessJob job, HttpClient
         string secret = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
         var plan = UnifiedRoutingPlan.Build(port, controller, secret, config.Source.Restore(), config.Node,
             config.Sources.Select(source => source.Restore()), config.Routing, config.BypassLan, config.Network);
-        var sets = await UnifiedRuleSets.LoadAsync(plan, token);
+        var sets = config.PreparedRuleSets ?? await UnifiedRuleSets.LoadAsync(plan, token);
         string payload = SingBoxConfig.Build(config, port, controller, secret, sets);
         string path = Path.Combine(runtimeDirectory, "sing-box-" + Guid.NewGuid().ToString("N") + ".json");
         var job = new ProcessJob();

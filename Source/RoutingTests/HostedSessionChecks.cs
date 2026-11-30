@@ -46,6 +46,9 @@ internal static class HostedSessionChecks
                 started = await CommitAsync<HostedAttachment>(ui, confirm: true);
 
             var connection = started.Connection ?? throw new InvalidOperationException("Background connection is missing.");
+            if (connection.Runtime?.Fingerprint != RuntimeCompatibility.Read(runtime, CoreKind.Mihomo, false).Fingerprint ||
+                connection.Runtime.Directory != Path.GetFullPath(runtime))
+                throw new InvalidOperationException("The host did not report the identity of the running runtime snapshot.");
             await VerifyDirectCheckAsync(CoreKind.Mihomo);
             if (!connection.AutomaticStatusSupported ||
                 await SendAsync<AutomaticRouteStatus?>(new("automatic-route")) is not null)

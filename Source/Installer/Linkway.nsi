@@ -146,6 +146,7 @@ SectionEnd
 
 Section "Ярлык в меню Пуск" SecStartMenu
     CreateShortcut "$SMPROGRAMS\${APP_NAME}.lnk" "$INSTDIR\VPNDesktop.exe"
+    CreateShortcut "$SMPROGRAMS\${APP_NAME} — восстановление сети.lnk" "$INSTDIR\VPNDesktop.exe" "--restore-network"
 SectionEnd
 
 Section /o "Ярлык на рабочем столе" SecDesktop
@@ -216,6 +217,7 @@ Section "Uninstall"
     DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "VPNDesktop"
     !include "${UNINSTALL_FILES}"
     Delete "$SMPROGRAMS\${APP_NAME}.lnk"
+    Delete "$SMPROGRAMS\${APP_NAME} — восстановление сети.lnk"
     Delete "$DESKTOP\${APP_NAME}.lnk"
     DeleteRegKey SHCTX "${APP_KEY}"
     Delete "$INSTDIR\Uninstall.exe"

@@ -85,6 +85,13 @@ if (args.Length >= 1 && args[0] == "--performance")
     return;
 }
 
+if (args.Contains("--runtime-update", StringComparer.Ordinal))
+{
+    try { await RuntimeReplacementChecks.RunAsync(args.Length == 2 ? args[1] : null); }
+    catch (Exception error) { Console.Error.WriteLine(error); Environment.ExitCode = 1; }
+    return;
+}
+
 if (args.Contains("--ui", StringComparer.Ordinal))
 {
     int screenshots = Array.IndexOf(args, "--screenshots");

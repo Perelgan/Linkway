@@ -291,10 +291,30 @@ internal sealed partial class Mihomo
         catch (UnauthorizedAccessException) { }
     }
 
-    private static async Task CheckGeoAsync(string directory, RoutingConfig configuration, string executablePath,
-        CancellationToken cancellationToken)
+    internal static async Task PrepareReplacementAsync(HostedConfiguration config, string runtime, string previousRuntime, CancellationToken token)
     {
-        if (configuration.GeoFiles.Count == 0)
+        string directory = Path.Combine(runtime, "prepared-routing");
+        Directory.CreateDirectory(directory);
+        var compiled = UnifiedRoutingPlan.Build(1, 2, "", config.Source.Restore(), config.Node,
+            config.Sources.Select(item => item.Restore()), config.Routing, config.BypassLan, config.Network).Mihomo;
+        foreach (var (cache, files) in new[] { ("geodata", compiled.GeoFiles.AsEnumerable()), ("rule-cache", compiled.RemoteRuleFiles.Keys.AsEnumerable()) })
+        {
+            Directory.CreateDirectory(Path.Combine(runtime, cache));
+            foreach (string file in files)
+            {
+                string cached = Path.Combine(previousRuntime, cache, file);
+                if (File.Exists(cached)) File.Copy(cached, Path.Combine(runtime, cache, file), overwrite: true);
+            }
+        }
+        await WriteProvidersAsync(directory, compiled, token);
+        await CheckGeoAsync(directory, compiled, Path.Combine(runtime, "mihomo.exe"), token, forceCheck: true);
+        CacheRemoteRules(directory, compiled);
+    }
+
+    private static async Task CheckGeoAsync(string directory, RoutingConfig configuration, string executablePath,
+        CancellationToken cancellationToken, bool forceCheck = false)
+    {
+        if (configuration.GeoFiles.Count == 0 && !forceCheck)
             return;
         string cache = Path.Combine(Path.GetDirectoryName(directory)!, "geodata");
         foreach (string filename in configuration.GeoFiles)

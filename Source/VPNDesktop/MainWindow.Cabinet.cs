@@ -19,6 +19,7 @@ public partial class MainWindow
     {
         Loaded -= RestoreCabinetOnLoad;
         await RunAsync(RestoreBackgroundSessionAsync);
+        if (runtimeUpdateGuard is not null) return;
         await RunCabinetAsync(async () =>
         {
             cabinetSession = CabinetSession.Load();
