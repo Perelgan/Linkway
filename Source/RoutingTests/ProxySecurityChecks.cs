@@ -133,16 +133,16 @@ internal static class ProxySecurityChecks
     {
         string path = Path.Combine(scratch, "settings.json");
         File.WriteAllText(path, "{\"Tun\":true,\"DeveloperMode\":false}");
-        var settings = ClientSettings.Load(path).EnsureLocalProxy("test-version-1");
+        var settings = ClientSettings.Load(path).EnsureLocalProxy() with { LocalProxyVersion = "1.5.1-beta.31+old-build" };
         settings.Save(path);
-        var restored = ClientSettings.Load(path).EnsureLocalProxy("test-version-1");
+        var restored = ClientSettings.Load(path).EnsureLocalProxy();
         if (!restored.Tun || restored.LocalProxy != settings.LocalProxy || File.ReadAllText(path).Contains(settings.LocalProxy.Password))
             throw new InvalidOperationException("Proxy credential migration, persistence or encryption failed.");
-        var updated = restored.EnsureLocalProxy("test-version-2");
-        if (updated.LocalProxy == restored.LocalProxy || updated.LocalProxy.Password.Length != 64 ||
+        var updated = (restored with { LocalProxyVersion = "1.5.1-beta.32+different-build" }).EnsureLocalProxy();
+        if (updated.LocalProxy != restored.LocalProxy || updated.LocalProxy.Password.Length != 64 ||
             LocalProxyCredentials.Generate() == LocalProxyCredentials.Generate())
-            throw new InvalidOperationException("Proxy credentials must change on version update and use fresh random data.");
-        Console.WriteLine("PASS credential creation, DPAPI storage, stable restart and version-update rotation");
+            throw new InvalidOperationException("A build update must preserve protected proxy credentials; explicit generation must use fresh random data.");
+        Console.WriteLine("PASS credential creation, DPAPI storage, stable restart and preservation across build updates");
     }
 
     private static async Task CheckPortGuard(CancellationToken token)

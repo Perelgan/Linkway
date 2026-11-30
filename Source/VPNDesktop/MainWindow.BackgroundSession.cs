@@ -45,14 +45,22 @@ public partial class MainWindow
             if (session is not null)
             {
                 var attached = await VpnSessionClient.AttachAsync(lifetime.Token);
-                if (attached.Connection?.LocalProxy != clientSettings.LocalProxy)
+                if (attached.Connection?.LocalProxy is { } credentials)
                 {
-                    var reconnectServer = activeServer;
-                    Message.Text = "Переподключаем VPN с новым обязательным паролем локального прокси…";
-                    await StopAsync();
-                    await ConnectServerAsync(reconnectServer);
+                    try
+                    {
+                        var updated = clientSettings.UseSessionProxy(credentials);
+                        if (!ReferenceEquals(updated, clientSettings)) updated.Save();
+                        clientSettings = updated;
+                        localProxyCredentialsReady = true;
+                        Message.Text = "Фоновое подключение VPN активно.";
+                    }
+                    catch (Exception)
+                    {
+                        Message.Text = "VPN продолжает работать. Не удалось сохранить данные фонового сеанса в настройки.";
+                    }
                 }
-                else Message.Text = "Фоновое подключение VPN активно.";
+                else Message.Text = "Фоновый VPN работает на старой версии без пароля локального прокси. Для обновления защиты переподключите VPN вручную.";
             }
             return;
         }

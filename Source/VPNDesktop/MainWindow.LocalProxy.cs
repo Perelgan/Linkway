@@ -1,5 +1,4 @@
 using System.IO;
-using System.Reflection;
 using System.Windows;
 
 namespace VPNDesktop;
@@ -7,9 +6,6 @@ namespace VPNDesktop;
 public partial class MainWindow
 {
     private bool localProxyCredentialsReady;
-
-    private static string ProxyCredentialVersion => typeof(MainWindow).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion
-        ?? GitHubUpdates.InstalledRelease.ToString();
 
     private void UpdateLocalProxyControls()
     {
@@ -40,7 +36,7 @@ public partial class MainWindow
     {
         if (!clientSettings.DeveloperMode || session is not null || backgroundUnavailable || HostProtocol.Exists())
             throw new IOException("Отключите VPN перед пересозданием пароля локального прокси.");
-        var updated = clientSettings with { LocalProxy = LocalProxyCredentials.Generate(), LocalProxyVersion = ProxyCredentialVersion };
+        var updated = clientSettings with { LocalProxy = LocalProxyCredentials.Generate(), LocalProxyVersion = null };
         updated.Save();
         clientSettings = updated;
         localProxyCredentialsReady = true;

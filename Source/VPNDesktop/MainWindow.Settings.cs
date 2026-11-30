@@ -119,7 +119,7 @@ public partial class MainWindow
         try
         {
             clientSettings = ClientSettings.Load();
-            var secured = clientSettings.EnsureLocalProxy(ProxyCredentialVersion);
+            var secured = clientSettings.EnsureLocalProxy();
             if (!ReferenceEquals(secured, clientSettings)) secured.Save();
             clientSettings = secured;
             localProxyCredentialsReady = true;
@@ -337,9 +337,7 @@ public partial class MainWindow
         UpdateStatus.Text = UpdateBlockReason(build) ?? (build.Version.CompareTo(installed) switch
         {
             < 0 => $"Вы выбрали более раннюю сборку {choice.Label}.",
-            _ => session is not null || killSwitch || backgroundUnavailable
-                ? $"Готово к установке сборки {choice.Label} с сохранением VPN."
-                : $"Готово к установке сборки {choice.Label}."
+            _ => $"Готово к установке сборки {choice.Label}. Интерфейс перезапустится."
         });
     }
 

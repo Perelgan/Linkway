@@ -19,14 +19,23 @@ internal sealed record ClientSettings(bool Tun = false, bool DirectLan = false, 
     public string? ProtectedLocalProxy { get; init; }
     public string? LocalProxyVersion { get; init; }
 
-    internal ClientSettings EnsureLocalProxy(string version)
+    internal ClientSettings EnsureLocalProxy()
     {
-        if (LocalProxyVersion == version && ProtectedLocalProxy is not null)
+        // Build versions do not change the credential format. Rotating here forces a live
+        // background VPN to reconnect when an updated interface attaches to it.
+        if (ProtectedLocalProxy is not null)
         {
             LocalProxy.Validate();
             return this;
         }
-        return this with { LocalProxy = LocalProxyCredentials.Generate(), LocalProxyVersion = version, ProtectedLocalProxy = null };
+        return this with { LocalProxy = LocalProxyCredentials.Generate(), LocalProxyVersion = null, ProtectedLocalProxy = null };
+    }
+
+    internal ClientSettings UseSessionProxy(LocalProxyCredentials credentials)
+    {
+        credentials.Validate();
+        return LocalProxy == credentials && ProtectedLocalProxy is not null ? this
+            : this with { LocalProxy = credentials, LocalProxyVersion = null, ProtectedLocalProxy = null };
     }
 
     public string? ProtectedNetwork { get; init; }

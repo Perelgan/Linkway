@@ -246,12 +246,47 @@ internal static class HostedSessionChecks
 
         async Task VerifyDirectCheckAsync(CoreKind kind)
         {
+            await VerifyUpdatedInterfaceAsync(kind);
             int port = ServerEndpoint.Read(second.Content)[second.Nodes[0].Name].Port;
             int before = systemProxy;
             int?[] result = await SendAsync<int?[]>(new("check-servers-direct", Endpoints: [new("127.0.0.1", port, true)]));
             if (result is not [> 0] || systemProxy != before || !(await SendAsync<HostedStatus>(new("status"))).Connected)
                 throw new InvalidOperationException("DIRECT check changed the active VPN session.");
             Console.WriteLine($"PASS {kind}: DIRECT worker checks TCP while the real loopback core session remains connected");
+        }
+
+        async Task VerifyUpdatedInterfaceAsync(CoreKind kind)
+        {
+            var before = (await SendAsync<HostedAttachment>(new("attach"))).Connection!;
+            string path = Path.Combine(scratch, "update-settings.json");
+            try
+            {
+                var previous = new ClientSettings(Tun: true) { LocalProxy = before.LocalProxy!,
+                    LocalProxyVersion = "1.5.1-beta.32+previous-build" };
+                previous.Save(path);
+                // This is the startup path of the new interface after replacing its files.
+                var loaded = ClientSettings.Load(path).EnsureLocalProxy();
+                if (loaded.LocalProxy != before.LocalProxy)
+                    throw new InvalidOperationException("Updating the interface rotated the active VPN password.");
+
+                // Stale settings must adopt the running session, rather than stop/restart it.
+                var stale = loaded with { LocalProxy = LocalProxyCredentials.Generate() };
+                stale.Save(path);
+                var reattached = (await SendAsync<HostedAttachment>(new("attach"))).Connection!;
+                var reconciled = ClientSettings.Load(path).EnsureLocalProxy().UseSessionProxy(reattached.LocalProxy!);
+                reconciled.Save(path);
+                var restored = ClientSettings.Load(path).EnsureLocalProxy();
+                var after = (await SendAsync<HostedAttachment>(new("attach"))).Connection!;
+                if (before.Started != after.Started || before.Port != after.Port || before.LocalProxy != after.LocalProxy ||
+                    restored.LocalProxy != after.LocalProxy || !restored.Tun)
+                    throw new InvalidOperationException("Reattaching the updated interface changed the background session.");
+                using var browser = new HttpClient(new HttpClientHandler { Proxy = restored.LocalProxy.Proxy(after.Port) });
+                browser.DefaultRequestHeaders.Add("Proxy-Authorization", restored.LocalProxy.Authorization);
+                if (await browser.GetStringAsync("http://background.test/", token) != "primary")
+                    throw new InvalidOperationException("The updated interface could not use the running VPN credentials.");
+                Console.WriteLine($"PASS {kind}: new UI settings preserve password, stale settings adopt active session, same start/port and live traffic");
+            }
+            finally { File.Delete(path); File.Delete(path + ".new"); }
         }
 
         async Task<T> SendAsync<T>(HostRequest request)

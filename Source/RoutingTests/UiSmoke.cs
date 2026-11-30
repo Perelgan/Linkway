@@ -948,7 +948,7 @@ internal static class UiSmoke
         {
             window.ApplyTheme(light);
             string theme = light ? "light" : "dark";
-            foreach (int width in new[] { 1120, 790 })
+            foreach (int width in new[] { 1360, 1120, 790 })
             {
                 for (int index = 0; index < pages.Length; index++)
                 {
