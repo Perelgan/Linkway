@@ -58,7 +58,9 @@ try {
         "/DCHECK_STATE=$(Join-Path $PSScriptRoot 'Installer/Check-InstallState.ps1')", (Join-Path $PSScriptRoot 'Installer/Linkway.nsi'))
     & $Compiler @compilerArgs
     if ($LASTEXITCODE -ne 0) { throw 'NSIS compilation failed.' }
-    Get-Item -LiteralPath $installer
+    $downloadInstaller = Join-Path $out "$($AppName.Replace(' ', '-'))-Setup-win-x64.exe"
+    Copy-Item -LiteralPath $installer -Destination $downloadInstaller -Force
+    Get-Item -LiteralPath $installer, $downloadInstaller
 } finally {
     Remove-Item -LiteralPath $temp -ErrorAction SilentlyContinue
 }
