@@ -256,11 +256,18 @@
                                                                 </Style>
                                                             </TextBlock.Style>
                                                         </TextBlock>
-                                                        <local:ServerQualityIndicator Level="{Binding SignalLevel}" UseBars="{Binding SignalBars}" Foreground="{DynamicResource Success}">
+                                                        <local:ServerQualityIndicator Level="{Binding SignalLevel}" UseBars="{Binding SignalBars}" InactiveForeground="{DynamicResource Muted}">
                                                             <local:ServerQualityIndicator.Style>
                                                                 <Style TargetType="local:ServerQualityIndicator">
                                                                     <Setter Property="Visibility" Value="Collapsed"/>
-                                                                    <Style.Triggers><DataTrigger Binding="{Binding ShowQuality}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+                                                                    <Setter Property="Foreground" Value="{DynamicResource SignalGood}"/>
+                                                                    <Style.Triggers>
+                                                                        <DataTrigger Binding="{Binding ShowQuality}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger>
+                                                                        <DataTrigger Binding="{Binding SignalLevel}" Value="3"><Setter Property="Foreground" Value="{DynamicResource SignalMedium}"/></DataTrigger>
+                                                                        <DataTrigger Binding="{Binding SignalLevel}" Value="2"><Setter Property="Foreground" Value="{DynamicResource SignalMedium}"/></DataTrigger>
+                                                                        <DataTrigger Binding="{Binding SignalLevel}" Value="1"><Setter Property="Foreground" Value="{DynamicResource SignalBad}"/></DataTrigger>
+                                                                        <DataTrigger Binding="{Binding SignalLevel}" Value="0"><Setter Property="Foreground" Value="{DynamicResource Muted}"/></DataTrigger>
+                                                                    </Style.Triggers>
                                                                 </Style>
                                                             </local:ServerQualityIndicator.Style>
                                                         </local:ServerQualityIndicator>
@@ -1019,7 +1026,7 @@
                                         <ComboBoxItem Content="Точки"/>
                                         <ComboBoxItem Content="Полоски сигнала"/>
                                     </ComboBox>
-                                    <TextBlock Text="Точки и полоски отражают TCP-задержку, а не скорость загрузки. Точное значение — в подсказке сервера."
+                                    <TextBlock Text="До 100 мс — зелёный, 101–350 мс — жёлтый, выше 350 мс — красный. Точное значение — в подсказке сервера."
                                                TextWrapping="Wrap" Foreground="{DynamicResource Muted}" Margin="0,10,0,0"/>
                                 </StackPanel>
                             </Expander>

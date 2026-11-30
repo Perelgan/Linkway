@@ -42,7 +42,7 @@ internal static class ServerIndicatorUiChecks
                     window.ApplyServerDisplay();
                     Require(server.Display == display && choices.SelectedIndex == (int)display,
                         "Saved indicator choice must apply to server rows without developer mode.");
-                    foreach (var (delay, level) in new[] { (47, 4), (180, 3), (270, 2), (650, 1) })
+                    foreach (var (delay, level) in new[] { (47, 4), (100, 4), (101, 3), (180, 3), (200, 3), (201, 2), (270, 2), (350, 2), (351, 1), (650, 1) })
                     {
                         server.SetCheckState(ServerCheckState.Available, delay);
                         Render();
@@ -51,6 +51,12 @@ internal static class ServerIndicatorUiChecks
                             "A server badge must show exactly one indicator.");
                         Require(quality.Level == level && quality.UseBars == (display == ServerStatusDisplay.Signal),
                             "Quality shapes must reflect updated measured delays.");
+                        string colorKey = level == 4 ? "SignalGood" : level == 1 ? "SignalBad" : "SignalMedium";
+                        Require(quality.Foreground is SolidColorBrush brush && brush.Color == ((SolidColorBrush)window.FindResource(colorKey)).Color,
+                            "Indicator colors must follow ping thresholds in both themes, including exact boundaries.");
+                        if (graphical)
+                            Require(quality.ActualWidth == (display == ServerStatusDisplay.Signal ? 20 : 32),
+                                "Phone signal bars must use a compact cellular icon layout.");
                         Require((string)badge.ToolTip == server.StatusDescription && server.StatusDescription.Contains($"{delay} мс"),
                             "Every display mode must retain the exact measured delay in its tooltip.");
                         Require(label.Text == (display == ServerStatusDisplay.Availability ? "Доступен" : $"{delay} мс"),
@@ -71,7 +77,7 @@ internal static class ServerIndicatorUiChecks
             settingsField.SetValue(window, originalSettings with { ServerDisplay = (ServerStatusDisplay)999 });
             window.ApplyServerDisplay();
             Require(choices.SelectedIndex == 0 && server.Display == ServerStatusDisplay.Ping, "Unknown display values must fall back to ping.");
-            Console.WriteLine("PASS server indicators: ping default, availability, dots, bars, live updates, unavailable states and saved preferences in both themes");
+            Console.WriteLine("PASS server indicators: ping default, availability, dots, bars, live updates, unavailable states and saved preferences, phone bars and ping colors in both themes");
         }
         finally
         {

@@ -12,6 +12,9 @@
     <SolidColorBrush x:Key="Hover" Color="#2C453C"/>
     <SolidColorBrush x:Key="SelectionLine" Color="#527F70"/>
     <SolidColorBrush x:Key="Success" Color="#86E6AA"/>
+    <SolidColorBrush x:Key="SignalGood" Color="#86E6AA"/>
+    <SolidColorBrush x:Key="SignalMedium" Color="#F4CE69"/>
+    <SolidColorBrush x:Key="SignalBad" Color="#FF8A8A"/>
     <SolidColorBrush x:Key="ConnectedFill" Color="#234437"/>
     <SolidColorBrush x:Key="StatusWarning" Color="#FBC599"/>
     <SolidColorBrush x:Key="WarningFill" Color="#49342D"/>

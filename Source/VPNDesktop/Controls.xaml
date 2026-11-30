@@ -481,6 +481,9 @@
                 <Setter Property="Background" Value="{DynamicResource WarningFill}"/>
                 <Setter Property="TextElement.Foreground" Value="{DynamicResource StatusWarning}"/>
             </DataTrigger>
+            <DataTrigger Binding="{Binding ShowQuality}" Value="True">
+                <Setter Property="Background" Value="{DynamicResource Hover}"/>
+            </DataTrigger>
         </Style.Triggers>
     </Style>
     <Style x:Key="RoundAction" TargetType="Button">
