@@ -5,6 +5,10 @@ namespace VPNDesktop;
 
 internal static class TunSafety
 {
+    private static bool IsLinkwayAdapter(string name) =>
+        name.Equals(RoutingConfig.TunDevice, StringComparison.OrdinalIgnoreCase) ||
+        name.Equals("VPNDesktop", StringComparison.OrdinalIgnoreCase);
+
     internal static bool IsVpnTunnel(string name, string description, NetworkInterfaceType type) =>
         type == NetworkInterfaceType.Ppp ||
         (type == NetworkInterfaceType.Tunnel &&
@@ -24,10 +28,10 @@ internal static class TunSafety
         // Read only: never disable/delete another application's adapter or shared driver.
         var active = NetworkInterface.GetAllNetworkInterfaces().FirstOrDefault(adapter =>
             adapter.OperationalStatus == OperationalStatus.Up &&
-            (adapter.Name.Equals(RoutingConfig.TunDevice, StringComparison.OrdinalIgnoreCase) ||
+            (IsLinkwayAdapter(adapter.Name) ||
              IsVpnTunnel(adapter.Name, adapter.Description, adapter.NetworkInterfaceType)));
         if (active is not null)
-            throw new IOException(active.Name.Equals(RoutingConfig.TunDevice, StringComparison.OrdinalIgnoreCase)
+            throw new IOException(IsLinkwayAdapter(active.Name)
                 ? "Адаптер Linkway уже занят другим или прежним сеансом. Завершите этот сеанс или перезапустите Windows."
                 : $"Адаптер «{active.Name}» уже активен. Отключите TUN в другом VPN перед подключением Linkway или выберите режим PROXY. Адаптеры других приложений не изменены.");
     }

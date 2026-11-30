@@ -66,7 +66,7 @@ internal sealed partial class WindowsKillSwitch : ISessionGuard
             item.Name.Equals(RoutingConfig.TunDevice, StringComparison.OrdinalIgnoreCase) &&
             item.OperationalStatus == OperationalStatus.Up);
         if (!Guid.TryParse(adapter?.Id, out var id))
-            throw new IOException("Kill Switch не нашёл активный адаптер VPNDesktop.");
+            throw new IOException($"Kill Switch не нашёл активный адаптер {RoutingConfig.TunDevice}.");
         Check(ConvertInterfaceGuidToLuid(ref id, out ulong luid), "определить интерфейс TUN");
         SetAdapter(luid);
     }
@@ -79,7 +79,7 @@ internal sealed partial class WindowsKillSwitch : ISessionGuard
         IntPtr name = IntPtr.Zero;
         try
         {
-            name = Marshal.StringToHGlobalUni("VPN Desktop Kill Switch");
+            name = Marshal.StringToHGlobalUni("Linkway Kill Switch");
             Transaction(() =>
             {
                 var layer = new Sublayer { Key = sublayer, Weight = ushort.MaxValue, Display = new() { Name = name } };
@@ -127,7 +127,7 @@ internal sealed partial class WindowsKillSwitch : ISessionGuard
     private ulong AddFilter(Guid layer, uint action, byte weight, params Condition[] conditions)
     {
         IntPtr memory = IntPtr.Zero;
-        IntPtr name = Marshal.StringToHGlobalUni("VPN Desktop Kill Switch");
+        IntPtr name = Marshal.StringToHGlobalUni("Linkway Kill Switch");
         try
         {
             if (conditions.Length > 0)

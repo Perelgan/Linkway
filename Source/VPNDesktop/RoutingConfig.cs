@@ -10,7 +10,7 @@ internal sealed partial class RoutingConfig
 {
     public const string Main = "VPNDesktop-Selected";
     public const string MainProvider = "nodes";
-    public const string TunDevice = "VPNDesktop";
+    public const string TunDevice = "Linkway";
     private const string DnsGroup = "VPNDesktop-DNS";
     internal const string BootstrapDns = "https://1.1.1.1/dns-query";
     private const string HealthUrl = "https://www.gstatic.com/generate_204";
