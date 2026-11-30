@@ -26,7 +26,7 @@ public sealed class SettingsColumns : Panel
     }
 
     private readonly Dictionary<UIElement, CardMotion> cardMotions = [];
-    private static readonly Duration MoveDuration = new(TimeSpan.FromMilliseconds(420));
+    private static readonly Duration MoveDuration = new(TimeSpan.FromMilliseconds(140));
 
     public SettingsColumns()
     {
@@ -185,7 +185,7 @@ public sealed class SettingsReveal : Decorator
         reveal.BeginAnimation(ProgressProperty, null);
         reveal.Progress = target;
         if (reveal.IsLoaded && reveal.IsVisible && SystemParameters.ClientAreaAnimation)
-            reveal.BeginAnimation(ProgressProperty, new DoubleAnimation(current, target, TimeSpan.FromMilliseconds(240))
+            reveal.BeginAnimation(ProgressProperty, new DoubleAnimation(current, target, TimeSpan.FromMilliseconds(80))
             {
                 EasingFunction = new CubicEase { EasingMode = EasingMode.EaseInOut },
                 FillBehavior = FillBehavior.Stop
@@ -245,7 +245,7 @@ public sealed class ModeSwitchPanel : Grid
         slide.X = target;
         if (animate && SystemParameters.ClientAreaAnimation && Math.Abs(current - target) > 0.1)
             slide.BeginAnimation(TranslateTransform.XProperty,
-                new DoubleAnimation(current, target, TimeSpan.FromMilliseconds(280))
+                new DoubleAnimation(current, target, TimeSpan.FromMilliseconds(90))
                 {
                     EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut },
                     FillBehavior = FillBehavior.Stop

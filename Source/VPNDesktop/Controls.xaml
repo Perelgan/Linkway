@@ -679,14 +679,14 @@
                                                 </MultiDataTrigger.Conditions>
                                                 <MultiDataTrigger.EnterActions>
                                                     <BeginStoryboard><Storyboard>
-                                                        <DoubleAnimation Storyboard.TargetName="SectionChevron" Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)" To="180" Duration="0:0:0.24">
+                                                        <DoubleAnimation Storyboard.TargetName="SectionChevron" Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)" To="180" Duration="0:0:0.08">
                                                             <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseInOut"/></DoubleAnimation.EasingFunction>
                                                         </DoubleAnimation>
                                                     </Storyboard></BeginStoryboard>
                                                 </MultiDataTrigger.EnterActions>
                                                 <MultiDataTrigger.ExitActions>
                                                     <BeginStoryboard><Storyboard>
-                                                        <DoubleAnimation Storyboard.TargetName="SectionChevron" Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)" To="0" Duration="0:0:0.24">
+                                                        <DoubleAnimation Storyboard.TargetName="SectionChevron" Storyboard.TargetProperty="(UIElement.RenderTransform).(RotateTransform.Angle)" To="0" Duration="0:0:0.08">
                                                             <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseInOut"/></DoubleAnimation.EasingFunction>
                                                         </DoubleAnimation>
                                                     </Storyboard></BeginStoryboard>
@@ -750,20 +750,20 @@
                             </MultiDataTrigger.Conditions>
                             <MultiDataTrigger.EnterActions>
                                 <BeginStoryboard><Storyboard>
-                                    <DoubleAnimation Storyboard.TargetName="ThumbSlide" Storyboard.TargetProperty="X" To="12" Duration="0:0:0.22">
+                                    <DoubleAnimation Storyboard.TargetName="ThumbSlide" Storyboard.TargetProperty="X" To="12" Duration="0:0:0.07">
                                         <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
                                     </DoubleAnimation>
-                                    <DoubleAnimation Storyboard.TargetName="ActiveTrack" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.18"/>
-                                    <DoubleAnimation Storyboard.TargetName="ActiveThumb" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.18"/>
+                                    <DoubleAnimation Storyboard.TargetName="ActiveTrack" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.06"/>
+                                    <DoubleAnimation Storyboard.TargetName="ActiveThumb" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.06"/>
                                 </Storyboard></BeginStoryboard>
                             </MultiDataTrigger.EnterActions>
                             <MultiDataTrigger.ExitActions>
                                 <BeginStoryboard><Storyboard>
-                                    <DoubleAnimation Storyboard.TargetName="ThumbSlide" Storyboard.TargetProperty="X" To="0" Duration="0:0:0.22">
+                                    <DoubleAnimation Storyboard.TargetName="ThumbSlide" Storyboard.TargetProperty="X" To="0" Duration="0:0:0.07">
                                         <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
                                     </DoubleAnimation>
-                                    <DoubleAnimation Storyboard.TargetName="ActiveTrack" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.18"/>
-                                    <DoubleAnimation Storyboard.TargetName="ActiveThumb" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.18"/>
+                                    <DoubleAnimation Storyboard.TargetName="ActiveTrack" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.06"/>
+                                    <DoubleAnimation Storyboard.TargetName="ActiveThumb" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.06"/>
                                 </Storyboard></BeginStoryboard>
                             </MultiDataTrigger.ExitActions>
                         </MultiDataTrigger>

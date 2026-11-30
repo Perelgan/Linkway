@@ -30,7 +30,7 @@ public partial class MainWindow
         FrameworkElement page = sender == ConnectionNav ? ConnectionPage : sender == ProfilesNav ? ProfilesPage
             : sender == CabinetNav ? CabinetPage : sender == SupportNav ? SupportPage
             : sender == RoutingNav ? RoutingPage : sender == DiagnosticsNav ? DiagnosticsPage : SettingsPage;
-        page.BeginAnimation(OpacityProperty, new DoubleAnimation(0.7, 1, TimeSpan.FromMilliseconds(170))
+        page.BeginAnimation(OpacityProperty, new DoubleAnimation(0.7, 1, TimeSpan.FromMilliseconds(55))
         {
             FillBehavior = FillBehavior.Stop,
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
@@ -63,10 +63,10 @@ public partial class MainWindow
         if (!ConnectButton.IsVisible || !SystemParameters.ClientAreaAnimation)
             return;
         var pulse = new DoubleAnimationUsingKeyFrames { FillBehavior = FillBehavior.Stop };
-        pulse.KeyFrames.Add(new LinearDoubleKeyFrame(0.90, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(85))));
-        pulse.KeyFrames.Add(new EasingDoubleKeyFrame(1.06, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(190)),
+        pulse.KeyFrames.Add(new LinearDoubleKeyFrame(0.90, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(28))));
+        pulse.KeyFrames.Add(new EasingDoubleKeyFrame(1.06, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(63)),
             new CubicEase { EasingMode = EasingMode.EaseOut }));
-        pulse.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(310)),
+        pulse.KeyFrames.Add(new EasingDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(103)),
             new CubicEase { EasingMode = EasingMode.EaseOut }));
         ConnectionButtonScale.BeginAnimation(ScaleTransform.ScaleXProperty, pulse);
         ConnectionButtonScale.BeginAnimation(ScaleTransform.ScaleYProperty, pulse);

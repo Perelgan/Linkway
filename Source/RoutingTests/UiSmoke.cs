@@ -343,21 +343,20 @@ internal static class UiSmoke
             tun.IsChecked = true;
             reveal.IsOpen = true;
             toggle.IsChecked = true;
-            PumpUi(90);
             if (SystemParameters.ClientAreaAnimation &&
-                (slide.X <= 0 || slide.X >= 150 || reveal.ActualHeight <= 0 || reveal.ActualHeight >= 100 || thumb.X <= 0 || thumb.X >= 12))
-                throw new InvalidOperationException("Mode, section and toggle animations must pass through intermediate positions.");
+                (!slide.HasAnimatedProperties || !reveal.HasAnimatedProperties || !thumb.HasAnimatedProperties))
+                throw new InvalidOperationException("Mode, section and toggle changes must start animation clocks.");
             // Reverse before completion to exercise repeated clicks and clock replacement.
             proxy.IsChecked = true;
             reveal.IsOpen = false;
             toggle.IsChecked = false;
-            PumpUi(350);
+            PumpUi(180);
             if (tun.IsChecked == true || Math.Abs(slide.X) > 0.1 || reveal.ActualHeight > 0.1 || Math.Abs(thumb.X) > 0.1)
                 throw new InvalidOperationException("Interrupted animations did not finish in the newly selected state.");
             tun.IsChecked = true;
             reveal.IsOpen = true;
             toggle.IsChecked = true;
-            PumpUi(350);
+            PumpUi(180);
             if (proxy.IsChecked == true || Math.Abs(slide.X - 150) > 0.1 || Math.Abs(reveal.ActualHeight - 100) > 0.1 || Math.Abs(thumb.X - 12) > 0.1)
                 throw new InvalidOperationException("Animated controls did not reach their final positions.");
         }
@@ -389,30 +388,26 @@ internal static class UiSmoke
             Point start = third.TranslatePoint(new Point(), columns);
             if (SystemParameters.ClientAreaAnimation && (start - initial).Length > 1)
                 throw new InvalidOperationException("A settings card jumped to its new column before its movement animation.");
-            Point middle = start;
-            if (SystemParameters.ClientAreaAnimation)
-            {
-                // WPF can defer the first animation tick for an off-screen test window.
-                var wait = System.Diagnostics.Stopwatch.StartNew();
-                do
-                {
-                    PumpUi(16);
-                    middle = third.TranslatePoint(new Point(), columns);
-                } while (middle.X >= initial.X && wait.ElapsedMilliseconds < 2000);
-                if (middle.X <= 0 || middle.X >= initial.X)
-                    throw new InvalidOperationException($"Settings cards must move through intermediate positions between columns: initial={initial}, start={start}, middle={middle}.");
-            }
+            var offset = ((TransformGroup)third.RenderTransform).Children.OfType<TranslateTransform>().Single();
+            if (SystemParameters.ClientAreaAnimation && !offset.HasAnimatedProperties)
+                throw new InvalidOperationException("Moving a settings card must start an animation clock.");
+            // Retarget before the first clock tick; off-screen windows may skip short intermediate frames.
+            first.Height = 60;
+            columns.UpdateLayout();
+            Point retargeted = third.TranslatePoint(new Point(), columns);
+            if (SystemParameters.ClientAreaAnimation && (retargeted - start).Length > 2)
+                throw new InvalidOperationException("A repeated layout change must preserve the card's current visible position.");
+            PumpUi(210);
+            if ((third.TranslatePoint(new Point(), columns) - new Point(0, 76)).Length > 1)
+                throw new InvalidOperationException("Retargeted settings card movement must settle within the shorter transition time.");
             first.Height = 240;
             columns.UpdateLayout();
-            Point reversed = third.TranslatePoint(new Point(), columns);
-            if (SystemParameters.ClientAreaAnimation && (reversed - middle).Length > 2)
-                throw new InvalidOperationException("A repeated layout change must continue from the card's current visible position.");
-            PumpUi(550);
+            PumpUi(210);
             if ((third.TranslatePoint(new Point(), columns) - initial).Length > 1)
-                throw new InvalidOperationException("Interrupted settings card movement did not settle in the correct position.");
+                throw new InvalidOperationException("Settings card movement did not return to the correct position.");
             first.Height = 40;
             columns.UpdateLayout();
-            PumpUi(50);
+            PumpUi(20);
             third.Visibility = Visibility.Collapsed;
             columns.UpdateLayout();
             third.Visibility = Visibility.Visible;
