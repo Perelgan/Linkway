@@ -13,6 +13,9 @@ internal static class HostedSessionChecks
         string runtime = Path.Combine(scratch, "background-runtime");
         Directory.CreateDirectory(runtime);
         File.Copy(Path.Combine(AppContext.BaseDirectory, "mihomo.exe"), Path.Combine(runtime, "mihomo.exe"));
+        foreach (string name in new[] { "VPNDesktop.dll", "VPNDesktop.deps.json", "VPNDesktop.runtimeconfig.json", "YamlDotNet.dll" })
+            File.Copy(Path.Combine(AppContext.BaseDirectory, name), Path.Combine(runtime, name));
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "VPNDesktop.exe"), Path.Combine(runtime, DirectServerCheck.ExecutableName));
 
         int systemProxy = 0;
         var host = new VpnSessionHost(pipeName, runtime, port => systemProxy = port, () => systemProxy = 0).ServeAsync();
@@ -43,6 +46,7 @@ internal static class HostedSessionChecks
                 started = await CommitAsync<HostedAttachment>(ui, confirm: true);
 
             var connection = started.Connection ?? throw new InvalidOperationException("Background connection is missing.");
+            await VerifyDirectCheckAsync(CoreKind.Mihomo);
             if (!connection.AutomaticStatusSupported ||
                 await SendAsync<AutomaticRouteStatus?>(new("automatic-route")) is not null)
                 throw new InvalidOperationException("The host did not expose automatic status only for automatic routing.");
@@ -108,6 +112,8 @@ internal static class HostedSessionChecks
             throw new InvalidOperationException("Explicit disconnect did not clean up the background VPN.");
         File.Delete(Path.Combine(runtime, "mihomo.exe"));
         File.Delete(Path.Combine(runtime, "session-host.lock"));
+        foreach (string name in new[] { "VPNDesktop.dll", "VPNDesktop.deps.json", "VPNDesktop.runtimeconfig.json", "YamlDotNet.dll", DirectServerCheck.ExecutableName })
+            File.Delete(Path.Combine(runtime, name));
         Directory.Delete(runtime);
         Console.WriteLine("PASS Disconnect releases the background session and its simulated system proxy");
 
@@ -128,6 +134,7 @@ internal static class HostedSessionChecks
                 result = await CommitAsync<HostedAttachment>(pipe, confirm: true);
             if (result.Connection is not { Core: CoreKind.SingBox, Tun: false } alternate || systemProxy != alternate.Port)
                 throw new InvalidOperationException("The connection was not activated with sing-box in proxy mode.");
+            await VerifyDirectCheckAsync(CoreKind.SingBox);
             using var handler = new HttpClientHandler { Proxy = alternate.LocalProxy!.Proxy(alternate.Port) };
             using var browser = new HttpClient(handler);
             int directPort = ServerEndpoint.Read(second.Content)[second.Nodes[0].Name].Port;
@@ -219,6 +226,7 @@ internal static class HostedSessionChecks
                 result = await CommitAsync<HostedAttachment>(pipe, confirm: true);
             if (result.Connection is not { Core: CoreKind.Xray, Tun: false } connection || systemProxy != connection.Port)
                 throw new InvalidOperationException("The host did not activate Xray with its own protected proxy.");
+            await VerifyDirectCheckAsync(CoreKind.Xray);
             using var browser = new HttpClient(new HttpClientHandler { Proxy = connection.LocalProxy!.Proxy(connection.Port) });
             browser.DefaultRequestHeaders.Add("Proxy-Authorization", connection.LocalProxy!.Authorization);
             int directPort = ServerEndpoint.Read(second.Content)[second.Nodes[0].Name].Port;
@@ -234,6 +242,16 @@ internal static class HostedSessionChecks
             if (systemProxy != 0 || Directory.EnumerateFiles(runtime, "xray-*.json").Any())
                 throw new InvalidOperationException("Stopping Xray did not restore the proxy or remove its session config.");
             Console.WriteLine("PASS Xray background session: authenticated proxy, VPN/direct routing, counters, reattachment and disconnect cleanup");
+        }
+
+        async Task VerifyDirectCheckAsync(CoreKind kind)
+        {
+            int port = ServerEndpoint.Read(second.Content)[second.Nodes[0].Name].Port;
+            int before = systemProxy;
+            int?[] result = await SendAsync<int?[]>(new("check-servers-direct", Endpoints: [new("127.0.0.1", port, true)]));
+            if (result is not [> 0] || systemProxy != before || !(await SendAsync<HostedStatus>(new("status"))).Connected)
+                throw new InvalidOperationException("DIRECT check changed the active VPN session.");
+            Console.WriteLine($"PASS {kind}: DIRECT worker checks TCP while the real loopback core session remains connected");
         }
 
         async Task<T> SendAsync<T>(HostRequest request)

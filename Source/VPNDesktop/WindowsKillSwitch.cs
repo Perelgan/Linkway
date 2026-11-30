@@ -9,6 +9,7 @@ internal interface ISessionGuard : IDisposable
 {
     void AllowTunAdapter();
     void BlockTunAdapter();
+    IDisposable AllowServerProbe(string executable);
 }
 
 internal sealed partial class WindowsKillSwitch : ISessionGuard

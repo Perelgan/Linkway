@@ -26,6 +26,8 @@ internal static class WindowsDirectProbe
                     NetworkInterfaceType.FastEthernetFx or NetworkInterfaceType.FastEthernetT or NetworkInterfaceType.Wireless80211 or
                     NetworkInterfaceType.Wwanpp or NetworkInterfaceType.Wwanpp2) ||
                 adapter.Name.Equals(RoutingConfig.TunDevice, StringComparison.OrdinalIgnoreCase) ||
+                adapter.Name.Equals("VPNDesktop", StringComparison.OrdinalIgnoreCase) ||
+                TunSafety.IsVpnTunnel(adapter.Name, adapter.Description, adapter.NetworkInterfaceType) ||
                 adapter.Description.Contains("virtual", StringComparison.OrdinalIgnoreCase) ||
                 adapter.Description.Contains("VPN", StringComparison.OrdinalIgnoreCase) ||
                 adapter.Description.Contains("wintun", StringComparison.OrdinalIgnoreCase) ||

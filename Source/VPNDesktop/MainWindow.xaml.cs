@@ -12,7 +12,7 @@ namespace VPNDesktop;
 public partial class MainWindow : Window
 {
     private const int ParallelServerChecks = 4;
-    private const string GuardedServerCheckNote = "Kill Switch включён: проверка серверов в обход VPN отключена.";
+    private const string GuardedServerCheckNote = "Для DIRECT-проверки подключите VPN или отключите Kill Switch.";
     private readonly ProfileStore store = new();
     private readonly CancellationTokenSource lifetime = new();
     private readonly DispatcherTimer watchdog = new() { Interval = TimeSpan.FromSeconds(1) };
@@ -217,7 +217,7 @@ public partial class MainWindow : Window
     private void UpdateControls()
     {
         Message.IsBusy = busy;
-        if (!killSwitch && ServerListSummary.Text == GuardedServerCheckNote)
+        if ((!killSwitch || session is not null) && ServerListSummary.Text == GuardedServerCheckNote)
             ServerListSummary.Text = $"Серверов: {NodesList.Items.Count}";
         UpdateLocalProxyControls();
         bool connected = session is not null;
@@ -590,7 +590,8 @@ public partial class MainWindow : Window
     {
         if (servers.Length == 0)
             return;
-        if (killSwitch)
+        var checkSession = session;
+        if (killSwitch && checkSession is null)
         {
             ServerListSummary.Text = GuardedServerCheckNote;
             return;
@@ -615,11 +616,37 @@ public partial class MainWindow : Window
                 foreach (var batch in source.Chunk(ParallelServerChecks))
                 {
                     cancellation.Token.ThrowIfCancellationRequested();
-                    await Task.WhenAll(batch.Select(async server =>
+                    if (checkSession is not null)
                     {
-                        await CheckOneAsync(server, endpoints.GetValueOrDefault(server.Node.Name), paths, cancellation.Token);
-                        ReportProgress(server);
-                    }));
+                        var supported = new List<(ServerChoice Server, ServerEndpoint Endpoint)>();
+                        foreach (var server in batch)
+                        {
+                            var endpoint = endpoints.GetValueOrDefault(server.Node.Name);
+                            if (endpoint is null) server.SetCheckState(ServerCheckState.Error);
+                            else if (!endpoint.Tcp) server.SetCheckState(ServerCheckState.Unsupported);
+                            else
+                            {
+                                server.SetCheckState(ServerCheckState.Testing);
+                                supported.Add((server, endpoint));
+                            }
+                        }
+                        if (supported.Count > 0)
+                        {
+                            int?[] delays = await checkSession.CheckServersDirectAsync(
+                                supported.Select(item => item.Endpoint).ToArray(), cancellation.Token);
+                            if (delays.Length != supported.Count)
+                                throw new IOException("Некорректный результат проверки серверов.");
+                            for (int index = 0; index < supported.Count; index++)
+                                SetServerCheckResult(supported[index].Server, delays[index]);
+                        }
+                        foreach (var server in batch) ReportProgress(server);
+                    }
+                    else
+                        await Task.WhenAll(batch.Select(async server =>
+                        {
+                            await CheckOneAsync(server, endpoints.GetValueOrDefault(server.Node.Name), paths, cancellation.Token);
+                            ReportProgress(server);
+                        }));
                 }
             }
             ServerListSummary.Text = $"Ответили напрямую {reachable} из {completed}";
@@ -660,6 +687,11 @@ public partial class MainWindow : Window
         }
         server.SetCheckState(ServerCheckState.Testing);
         int? delay = await WindowsDirectProbe.MeasureAsync(endpoint, paths, cancellationToken);
+        SetServerCheckResult(server, delay);
+    }
+
+    private static void SetServerCheckResult(ServerChoice server, int? delay)
+    {
         if (delay is int milliseconds)
             server.SetCheckState(ServerCheckState.Available, milliseconds);
         else

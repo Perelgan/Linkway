@@ -12,6 +12,21 @@ internal static class Bootstrap
     private static void Main(string[] args)
     {
         AssemblyLoadContext.Default.Resolving += ResolveLanguageAssembly;
+        bool serverCheckWorker = string.Equals(Path.GetFileName(Environment.ProcessPath),
+            DirectServerCheck.ExecutableName, StringComparison.OrdinalIgnoreCase);
+        if (serverCheckWorker || args is [DirectServerCheck.Argument])
+        {
+            if (!serverCheckWorker || args is not [DirectServerCheck.Argument])
+                return;
+            try
+            {
+                using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(9));
+                DirectServerCheck.RunWorkerAsync(Console.OpenStandardInput(), Console.OpenStandardOutput(), deadline.Token)
+                    .GetAwaiter().GetResult();
+            }
+            catch { Environment.ExitCode = 1; }
+            return;
+        }
         if (args is [WindowsVpnStartup.ConfigureArgument, string sid, "enable" or "disable"])
         {
             try { WindowsVpnStartup.Configure(sid, args[2] == "enable"); }

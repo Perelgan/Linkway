@@ -96,7 +96,9 @@ internal sealed class VpnSessionHost(string pipeName, string runtimeDirectory, A
             try
             {
                 var request = await HostProtocol.ReadAsync<HostRequest>(pipe, token);
-                object? result = request.Command is "start" or "start-sing-box" or "start-xray" or "apply" or "stop"
+                object? result = request.Command == "check-servers-direct"
+                    ? await CheckServersDirectAsync(request, pipe, token)
+                    : request.Command is "start" or "start-sing-box" or "start-xray" or "apply" or "stop"
                     ? await ChangeAsync(request, pipe, token)
                     : await InspectAsync(request, token);
                 await HostProtocol.WriteAsync(pipe, HostProtocol.Success(result), token);
@@ -246,6 +248,43 @@ internal sealed class VpnSessionHost(string pipeName, string runtimeDirectory, A
         await HostProtocol.WriteAsync(pipe, HostProtocol.Success(prepared: true), token);
         if (!await HostProtocol.ReadAsync<bool>(pipe, token))
             throw new IOException("Не удалось сохранить настройки сеанса.");
+    }
+
+    private async Task<int?[]> CheckServersDirectAsync(HostRequest request, Stream pipe, CancellationToken token)
+    {
+        DirectServerCheck.Validate(request.Endpoints);
+        using var operation = CancellationTokenSource.CreateLinkedTokenSource(token);
+        using var watching = CancellationTokenSource.CreateLinkedTokenSource(token);
+        var disconnected = WatchDisconnectAsync();
+        try
+        {
+            await change.WaitAsync(operation.Token);
+            try
+            {
+                if (!CoreRunning)
+                    throw new IOException("Для DIRECT-проверки с Kill Switch подключите VPN.");
+                return await DirectServerCheck.MeasureAsync(runtimeDirectory, request.Endpoints!,
+                    executable => guard?.AllowServerProbe(executable), operation.Token);
+            }
+            finally { change.Release(); }
+        }
+        finally
+        {
+            await watching.CancelAsync();
+            await disconnected;
+        }
+
+        async Task WatchDisconnectAsync()
+        {
+            try
+            {
+                // This command has no further client payload. EOF means cancel/closed UI.
+                _ = await pipe.ReadAsync(new byte[1], watching.Token);
+                await operation.CancelAsync();
+            }
+            catch (OperationCanceledException) when (watching.IsCancellationRequested) { }
+            catch (IOException) { await operation.CancelAsync(); }
+        }
     }
 
     private async Task<object?> InspectAsync(HostRequest request, CancellationToken token)

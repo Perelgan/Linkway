@@ -154,6 +154,7 @@ internal static class NetworkSafetyChecks
         public bool Disposed, FailAllow;
         public void AllowTunAdapter() { if (FailAllow) throw new IOException("Injected permission failure"); }
         public void BlockTunAdapter() { }
+        public IDisposable AllowServerProbe(string executable) => new FakeGuard();
         public void Dispose() => Disposed = true;
     }
 

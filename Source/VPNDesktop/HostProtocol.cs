@@ -29,7 +29,7 @@ internal sealed record AutomaticRouteStatus(string? Server, int? Delay, int Avai
 internal sealed record HostedStatus(bool Connected, bool Guard);
 internal sealed record HostedAttachment(HostedStatus Status, HostedConnection? Connection);
 internal sealed record HostRequest(string Command, HostedConfiguration? Configuration = null, bool Flag = false,
-    int[]? Ports = null, string? Destination = null);
+    int[]? Ports = null, string? Destination = null, ServerEndpoint[]? Endpoints = null);
 internal sealed record HostReply(JsonElement Value, string? Error = null, bool Recovery = false, bool Prepared = false);
 
 internal static class HostProtocol

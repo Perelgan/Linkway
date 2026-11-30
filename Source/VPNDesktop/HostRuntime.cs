@@ -62,6 +62,7 @@ internal static class HostRuntime
                 File.Copy(file, Path.Combine(runtime, name));
             }
             File.Copy(appExecutable, Path.Combine(runtime, HostExecutable));
+            File.Copy(appExecutable, Path.Combine(runtime, DirectServerCheck.ExecutableName));
             File.Copy(core, Path.Combine(runtime, "mihomo.exe"));
             string driver = Path.Combine(Path.GetDirectoryName(core)!, "wintun.dll");
             if (File.Exists(driver))
