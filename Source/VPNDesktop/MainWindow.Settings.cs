@@ -189,8 +189,8 @@ public partial class MainWindow
         KillSwitchRelease.Visibility = !connected && killSwitch ? Visibility.Visible : Visibility.Collapsed;
         KillSwitchNote.Text = killSwitch
             ? connected ? "Активен. Windows блокирует соединения приложений вне адаптера TUN."
-                : "Доступ заблокирован. Подключитесь снова или снимите блокировку."
-            : "Для режима TUN. При сбое ядра Windows удерживает блокировку до переподключения, снятия блокировки или выхода из клиента.";
+                : "Соединение прервано. Блокировка снимется автоматически в течение 30 секунд; её можно снять сейчас."
+            : "Для режима TUN. Защищает при обрыве соединения до 30 секунд. Ошибка подключения снимает блокировку сразу. После снятия трафик может идти напрямую.";
         StableUpdates.IsEnabled = idle;
         ExperimentalUpdates.IsEnabled = idle;
         UpdateBuilds.IsEnabled = idle && UpdateBuilds.HasItems;

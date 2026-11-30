@@ -41,13 +41,13 @@ internal sealed class VpnSessionClient(HostedConnection connection)
     public static async Task<HostedAttachment> StartAsync(HostedConfiguration configuration, Action save, CancellationToken token)
     {
         bool alternate = configuration.Core != CoreKind.Mihomo;
-        if (alternate && HostProtocol.Exists())
+        if (HostProtocol.Exists())
         {
             var status = await StatusAsync(token);
             if (status.Connected)
                 throw new IOException("Завершите фоновое подключение.");
-            if (!status.Guard)
-                await StopAsync(preserveGuard: false, token);
+            // A disconnected host may still run code/permissions from before an update or a core change.
+            await StopAsync(preserveGuard: false, token);
         }
         await HostRuntime.EnsureAsync(token, configuration.Core);
         return await SendAsync<HostedAttachment>(new(configuration.Core == CoreKind.Xray ? "start-xray" : alternate ? "start-sing-box" : "start", configuration), token, save);

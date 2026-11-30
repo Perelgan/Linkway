@@ -7,6 +7,12 @@ using System.Text.Json;
 using System.Xml.Linq;
 using VPNDesktop;
 
+if (args.Contains("--network-safety", StringComparer.Ordinal))
+{
+    await NetworkSafetyChecks.RunAsync();
+    return;
+}
+
 if (args.Contains("--support", StringComparer.Ordinal))
 {
     await SupportChecks.RunAsync();
@@ -212,7 +218,8 @@ try
     await HostedSessionChecks.RunAsync(scratch, first, second, token,
         args.Length == 2 && args[0] == "--sing-box" ? args[1] : null,
         args.Length == 2 && args[0] == "--xray" ? args[1] : null);
-    if (args.Length == 2 && args[0] is "--sing-box" or "--xray")
+    if (args.Contains("--hosted-only", StringComparer.Ordinal) ||
+        (args.Length == 2 && args[0] is "--sing-box" or "--xray"))
         return;
 
     var serverDisplay = new ServerChoice(first, first.Nodes[0]);

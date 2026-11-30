@@ -176,7 +176,7 @@ internal sealed partial class Mihomo
                 return;
             await Task.Delay(200, cancellationToken);
         }
-        throw new IOException("Windows не подтвердила запуск адаптера TUN.");
+        throw new IOException(startupDiagnostics.Hint ?? "Windows не подтвердила запуск адаптера TUN.");
     }
 
     private static async Task WriteProvidersAsync(string directory, RoutingConfig configuration,

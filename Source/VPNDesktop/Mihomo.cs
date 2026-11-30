@@ -24,6 +24,7 @@ internal sealed partial class Mihomo : IAsyncDisposable
     public int Port { get; }
     internal LocalProxyCredentials LocalProxy => currentConfig.LocalProxy;
     private WindowsKillSwitch? localProxyGuard;
+    private CoreStartupDiagnostics startupDiagnostics = new();
     public string ExecutablePath { get; }
     public bool Exited => process.HasExited;
 
@@ -79,6 +80,7 @@ internal sealed partial class Mihomo : IAsyncDisposable
         Process? process = null;
         Mihomo? session = null;
         WindowsKillSwitch? localGuard = null;
+        var diagnostics = new CoreStartupDiagnostics();
         try
         {
             var (port, controller) = GetPorts();
@@ -107,7 +109,9 @@ internal sealed partial class Mihomo : IAsyncDisposable
             job = new ProcessJob();
             process = Process.Start(start) ?? throw new IOException("Не удалось запустить Mihomo.");
             job.Attach(process);
-            // Core messages can contain credentials supplied by a provider. Drain without persisting.
+            // Classify known startup failures without retaining raw provider messages.
+            process.OutputDataReceived += (_, message) => diagnostics.Observe(message.Data);
+            process.ErrorDataReceived += (_, message) => diagnostics.Observe(message.Data);
             process.BeginOutputReadLine();
             process.BeginErrorReadLine();
 
@@ -117,7 +121,8 @@ internal sealed partial class Mihomo : IAsyncDisposable
                 Timeout = TimeSpan.FromSeconds(12)
             };
             api.DefaultRequestHeaders.Authorization = new AuthenticationHeaderValue("Bearer", secret);
-            session = new Mihomo(directory, api, process, job, port, controller, secret, routing) { localProxyGuard = localGuard };
+            session = new Mihomo(directory, api, process, job, port, controller, secret, routing)
+                { localProxyGuard = localGuard, startupDiagnostics = diagnostics };
             await session.WaitReadyAsync(cancellationToken);
             await session.VerifyAsync(routing, false, cancellationToken);
             if (preparedDirectory is null)
@@ -196,7 +201,7 @@ internal sealed partial class Mihomo : IAsyncDisposable
             {
                 deadline.Token.ThrowIfCancellationRequested();
                 if (Exited)
-                    throw new IOException("Mihomo завершился при запуске. Проверьте версию ядра и формат профиля.");
+                    throw new IOException(startupDiagnostics.Hint ?? "Mihomo завершился при запуске. Проверьте версию ядра и формат профиля.");
                 try
                 {
                     using var config = await GetAsync("configs", deadline.Token);
@@ -217,7 +222,7 @@ internal sealed partial class Mihomo : IAsyncDisposable
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
-            throw new IOException("Mihomo не запустился вовремя.");
+            throw new IOException(startupDiagnostics.Hint ?? "Mihomo не запустился вовремя.");
         }
     }
 
@@ -342,6 +347,8 @@ internal sealed partial class Mihomo : IAsyncDisposable
     {
         using var request = new HttpRequestMessage(method, path) { Content = JsonContent.Create(value) };
         using var response = await api.SendAsync(request, cancellationToken);
+        if (!response.IsSuccessStatusCode && startupDiagnostics.Hint is { } hint)
+            throw new IOException($"{hint} Ответ ядра: HTTP {(int)response.StatusCode}.");
         response.EnsureSuccessStatusCode();
     }
 

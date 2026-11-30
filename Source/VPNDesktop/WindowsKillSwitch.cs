@@ -5,7 +5,13 @@ using Microsoft.Win32.SafeHandles;
 
 namespace VPNDesktop;
 
-internal sealed partial class WindowsKillSwitch : IDisposable
+internal interface ISessionGuard : IDisposable
+{
+    void AllowTunAdapter();
+    void BlockTunAdapter();
+}
+
+internal sealed partial class WindowsKillSwitch : ISessionGuard
 {
     private const uint RpcAuthWinnt = 10;
     private const uint DynamicSession = 1;

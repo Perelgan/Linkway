@@ -37,6 +37,11 @@ public partial class MainWindow
         if (HostProtocol.Exists())
         {
             await TryAttachAfterFailureAsync();
+            if (session is null && killSwitch && !backgroundUnavailable)
+            {
+                await StopAsync();
+                Message.Text = "Снята оставшаяся блокировка Kill Switch от отключённого сеанса.";
+            }
             if (session is not null)
             {
                 var attached = await VpnSessionClient.AttachAsync(lifetime.Token);
@@ -122,7 +127,8 @@ public partial class MainWindow
 
     private async Task PollBackgroundSessionAsync()
     {
-        if (session is not { } core)
+        var core = session;
+        if (core is null && !killSwitch)
             return;
 
         HostedStatus status;
@@ -144,6 +150,15 @@ public partial class MainWindow
             return;
 
         killSwitch = status.Guard;
+        if (core is null)
+        {
+            if (!killSwitch)
+            {
+                Message.Text = "Kill Switch автоматически снял блокировку после обрыва VPN. Трафик может идти напрямую.";
+                UpdateControls();
+            }
+            return;
+        }
         if (status.Connected)
         {
             await PollAutomaticRouteAsync(core);
@@ -157,7 +172,7 @@ public partial class MainWindow
         UpdateControls();
         string name = CoreName(core.Core);
         NotifyTray($"Ядро {name} завершилось.");
-        Message.Text = killSwitch ? $"Ядро {name} завершилось. Kill Switch удерживает блокировку сети."
+        Message.Text = killSwitch ? $"Ядро {name} завершилось. Kill Switch блокирует сеть максимум на 30 секунд для переподключения."
             : $"Ядро {name} завершилось. Подключение закрыто.";
     }
 

@@ -4,12 +4,16 @@ using Microsoft.Win32;
 
 namespace VPNDesktop;
 
-internal sealed class VpnSessionHost(string pipeName, string runtimeDirectory, Action<int> enableProxy, Action restoreProxy)
+internal sealed class VpnSessionHost(string pipeName, string runtimeDirectory, Action<int> enableProxy, Action restoreProxy,
+    Func<string, ISessionGuard>? createGuard = null, Action? checkTun = null,
+    Func<HostedConfiguration, string, CancellationToken, Task<IAlternativeCore>>? startAlternative = null)
 {
     private readonly SemaphoreSlim change = new(1);
     private readonly CancellationTokenSource lifetime = new();
     private IAsyncDisposable? core;
-    private WindowsKillSwitch? guard;
+    private ISessionGuard? guard;
+    private DateTimeOffset? guardReleaseAt;
+    internal static readonly TimeSpan GuardRecoveryWindow = TimeSpan.FromSeconds(30);
     private HostedConnection? connection;
     private DateTimeOffset idleSince = DateTimeOffset.UtcNow;
     private bool proxyApplied;
@@ -68,6 +72,7 @@ internal sealed class VpnSessionHost(string pipeName, string runtimeDirectory, A
                 {
                     if (!CoreRunning && (core is not null || proxyApplied))
                         await StopAsync(preserveGuard: true);
+                    ReleaseExpiredGuard(DateTimeOffset.UtcNow);
                     if (core is null && guard is null && DateTimeOffset.UtcNow - idleSince > TimeSpan.FromSeconds(12))
                         lifetime.Cancel();
                 }
@@ -91,7 +96,7 @@ internal sealed class VpnSessionHost(string pipeName, string runtimeDirectory, A
             try
             {
                 var request = await HostProtocol.ReadAsync<HostRequest>(pipe, token);
-                object? result = request.Command is "start" or "start-sing-box" or "start-xray" or "start-xray" or "apply" or "stop"
+                object? result = request.Command is "start" or "start-sing-box" or "start-xray" or "apply" or "stop"
                     ? await ChangeAsync(request, pipe, token)
                     : await InspectAsync(request, token);
                 await HostProtocol.WriteAsync(pipe, HostProtocol.Success(result), token);
@@ -134,23 +139,37 @@ internal sealed class VpnSessionHost(string pipeName, string runtimeDirectory, A
             {
                 if (CoreRunning)
                     throw new IOException("Фоновый VPN уже подключён.");
-                if (core is not null || proxyApplied)
-                    await StopAsync(preserveGuard: true);
-                if (guard is not null && !config.Tun)
-                    throw new IOException("Снимите блокировку Kill Switch перед подключением через прокси.");
-
-                if (request.Command is "start-sing-box" or "start-xray")
+                string stage = "проверка сетевых адаптеров";
+                try
                 {
-                    if (config.Core != (request.Command == "start-xray" ? CoreKind.Xray : CoreKind.SingBox))
-                        throw new IOException("Невозможно запустить выбранное ядро в текущем режиме.");
-                    if (config.Tun && config.Guard)
-                        guard ??= WindowsKillSwitch.Arm(Path.Combine(runtimeDirectory, config.Core == CoreKind.Xray ? XrayInstallation.ExecutableName : SingBoxInstallation.ExecutableName));
-                    IAlternativeCore alternate = config.Core == CoreKind.Xray ?
-                        await XraySession.StartAsync(config, runtimeDirectory, token) :
-                        await SingBoxSession.StartAsync(config, runtimeDirectory, token);
-                    core = alternate;
-                    try
+                    if (core is not null || proxyApplied)
+                        await StopAsync(preserveGuard: true);
+                    if (config.Tun)
+                        (checkTun ?? TunSafety.EnsureAvailable)();
+                    if (guard is not null && !config.Tun)
+                        throw new IOException("Снимите блокировку Kill Switch перед подключением через прокси.");
+                    // A retry must not reuse permissions for an executable from the previous core.
+                    guard?.Dispose();
+                    guard = null;
+                    guardReleaseAt = null;
+
+                    if (request.Command is "start-sing-box" or "start-xray")
                     {
+                        if (config.Core != (request.Command == "start-xray" ? CoreKind.Xray : CoreKind.SingBox))
+                            throw new IOException("Невозможно запустить выбранное ядро в текущем режиме.");
+                        if (config.Tun && config.Guard)
+                        {
+                            stage = "включение Kill Switch";
+                            guard = CreateGuard(Path.Combine(runtimeDirectory,
+                                config.Core == CoreKind.Xray ? XrayInstallation.ExecutableName : SingBoxInstallation.ExecutableName));
+                        }
+                        stage = "запуск ядра и адаптера TUN";
+                        IAlternativeCore alternate = startAlternative is not null ?
+                            await startAlternative(config, runtimeDirectory, token) : config.Core == CoreKind.Xray ?
+                            await XraySession.StartAsync(config, runtimeDirectory, token) :
+                            await SingBoxSession.StartAsync(config, runtimeDirectory, token);
+                        core = alternate;
+                        stage = "настройка сети";
                         if (config.Tun)
                             guard?.AllowTunAdapter();
                         else
@@ -158,48 +177,49 @@ internal sealed class VpnSessionHost(string pipeName, string runtimeDirectory, A
                             proxyApplied = true;
                             enableProxy(alternate.Port);
                         }
+                        stage = "сохранение сеанса";
                         await ConfirmAsync(pipe, token);
                         connection = new(config.Source, config.Node, config.Tun, alternate.Port, DateTimeOffset.Now,
                             alternate.Version, Core: alternate.Kind, LocalProxy: config.LocalProxy);
                         return new HostedAttachment(Status(), connection);
                     }
-                    catch
-                    {
-                        await StopAsync(preserveGuard: true);
-                        throw;
-                    }
-                }
-                if (config.Core != CoreKind.Mihomo)
-                    throw new IOException("Неизвестное ядро Linkway.");
+                    if (config.Core != CoreKind.Mihomo)
+                        throw new IOException("Неизвестное ядро Linkway.");
 
-                var candidate = await Mihomo.StartHostedAsync(source, config.Node, sources, config.Routing,
-                    config.BypassLan, config.Network, runtimeDirectory, token, config.LocalProxy, config.Tun, config.ClientExecutable);
-                try
-                {
+                    stage = "запуск Mihomo";
+                    var candidate = await Mihomo.StartHostedAsync(source, config.Node, sources, config.Routing,
+                        config.BypassLan, config.Network, runtimeDirectory, token, config.LocalProxy, config.Tun, config.ClientExecutable);
+                    core = candidate;
                     string version = await candidate.ReadVersionAsync(token);
                     if (config.Tun)
                     {
                         if (config.Guard)
-                            guard ??= WindowsKillSwitch.Arm(candidate.ExecutablePath);
+                        {
+                            stage = "включение Kill Switch";
+                            guard = CreateGuard(candidate.ExecutablePath);
+                        }
+                        stage = "создание адаптера TUN Mihomo";
                         await candidate.EnableTunAsync(token);
+                        stage = "разрешение трафика TUN";
                         guard?.AllowTunAdapter();
                     }
                     else
                     {
+                        stage = "включение системного прокси";
                         proxyApplied = true;
                         enableProxy(candidate.Port);
                     }
+                    stage = "сохранение сеанса";
                     await ConfirmAsync(pipe, token);
-                    core = candidate;
                     connection = new(config.Source, config.Node, config.Tun, candidate.Port, DateTimeOffset.Now, version,
                         AutomaticStatusSupported: true, LocalProxy: candidate.LocalProxy);
                     return new HostedAttachment(Status(), connection);
                 }
-                catch
+                catch (Exception error)
                 {
-                    core = candidate;
-                    await StopAsync(preserveGuard: true);
-                    throw;
+                    // Includes failures before a core exists, TUN setup, cancellation and IPC confirmation.
+                    await StopAsync(preserveGuard: false);
+                    throw new IOException($"Не удалось подключиться ({stage}): {StartupFailure.Describe(error)} Блокировка Kill Switch снята.", error);
                 }
             }
 
@@ -262,6 +282,18 @@ internal sealed class VpnSessionHost(string pipeName, string runtimeDirectory, A
     private HostedStatus Status() => new(CoreRunning, guard is not null);
     private Mihomo RequireCore() => core as Mihomo ?? throw new IOException("Фоновый VPN отключён.");
 
+    private ISessionGuard CreateGuard(string executable) => createGuard?.Invoke(executable) ?? WindowsKillSwitch.Arm(executable);
+
+    internal void ReleaseExpiredGuard(DateTimeOffset now)
+    {
+        if (guard is not null && !CoreRunning && guardReleaseAt is { } until && now >= until)
+        {
+            guard.Dispose();
+            guard = null;
+            guardReleaseAt = null;
+        }
+    }
+
     private async Task StopAsync(bool preserveGuard)
     {
         var previous = core;
@@ -289,7 +321,10 @@ internal sealed class VpnSessionHost(string pipeName, string runtimeDirectory, A
                 {
                     guard?.Dispose();
                     guard = null;
+                    guardReleaseAt = null;
                 }
+                else if (guard is not null)
+                    guardReleaseAt ??= DateTimeOffset.UtcNow + GuardRecoveryWindow;
                 idleSince = DateTimeOffset.UtcNow;
             }
         }
