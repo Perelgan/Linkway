@@ -10,13 +10,19 @@ namespace VPNDesktop;
 internal static class UnifiedRuleSets
 {
     private const int MaxBytes = 16 * 1024 * 1024;
+    private const int MaxRules = 1_000_000;
     private static readonly HttpClient Http = new(new HttpClientHandler { UseCookies = false }) { Timeout = TimeSpan.FromSeconds(15) };
 
-    public static async Task<IReadOnlyDictionary<string, string[]>> LoadAsync(UnifiedRoutingPlan plan, CancellationToken token)
+    public static Task<IReadOnlyDictionary<string, string[]>> LoadAsync(UnifiedRoutingPlan plan, CancellationToken token) =>
+        LoadAsync(plan, token, Http, Path.Combine(ProfileStore.DirectoryPath, "converted-rules"));
+
+    internal static async Task<IReadOnlyDictionary<string, string[]>> LoadAsync(UnifiedRoutingPlan plan, CancellationToken token,
+        HttpClient http, string cacheDirectory)
     {
         var output = new Dictionary<string, string[]>(StringComparer.Ordinal);
         foreach (var (tag, provider) in plan.RuleSets)
         {
+            string displayName = plan.Mihomo.ExpectedRuleProviders.GetValueOrDefault(tag) ?? tag;
             if (provider.TryGetProperty("payload", out var payload))
             {
                 output.Add(tag, payload.EnumerateArray().Select(value => value.GetString()!).ToArray());
@@ -24,12 +30,11 @@ internal static class UnifiedRuleSets
             }
             string format = provider.TryGetProperty("format", out var formatValue) ? formatValue.GetString()! : "yaml";
             if (format is not ("yaml" or "text" or "mrs"))
-                throw new IOException($"Набор «{tag}» использует {format}. Для конвертации выберите YAML или text в подписке.");
+                throw new IOException($"Набор «{displayName}» использует {format}. Для конвертации выберите YAML или text в подписке.");
             string path = provider.GetProperty("path").GetString()!.Replace("./", "");
             if (!plan.Mihomo.RemoteRuleFiles.TryGetValue(path, out var address))
                 throw new IOException("Адрес набора правил отсутствует.");
             string hash = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(address.AbsoluteUri + "\n" + format + "\n" + provider.GetProperty("behavior").GetString())));
-            string cacheDirectory = Path.Combine(ProfileStore.DirectoryPath, "converted-rules");
             Directory.CreateDirectory(cacheDirectory);
             string cache = Path.Combine(cacheDirectory, hash + ".txt");
             string? text = null;
@@ -40,7 +45,7 @@ internal static class UnifiedRuleSets
             {
                 try
                 {
-                    using var response = await Http.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, token);
+                    using var response = await http.GetAsync(address, HttpCompletionOption.ResponseHeadersRead, token);
                     response.EnsureSuccessStatusCode();
                     if (response.RequestMessage?.RequestUri is not { Scheme: "https" } || response.Content.Headers.ContentLength > MaxBytes)
                         throw new IOException("Некорректный ответ источника правил.");
@@ -69,7 +74,13 @@ internal static class UnifiedRuleSets
                 catch (Exception error) when (error is HttpRequestException or IOException or OperationCanceledException && !token.IsCancellationRequested)
                 {
                     if (!File.Exists(cache) || new FileInfo(cache).Length > MaxBytes)
-                        throw new IOException($"Не удалось получить набор правил «{tag}».", error);
+                        throw new IOException($"Не удалось подготовить набор правил «{displayName}»: " + (error switch
+                        {
+                            HttpRequestException { StatusCode: { } status } => $"источник вернул HTTP {(int)status}.",
+                            HttpRequestException => "источник недоступен.",
+                            OperationCanceledException => "истекло время ожидания.",
+                            _ => error.Message
+                        }), error);
                     text = await File.ReadAllTextAsync(cache, token);
                 }
             }
@@ -124,8 +135,8 @@ internal static class UnifiedRuleSets
                     ? payload.EnumerateArray().Select(value => value.GetString()!).ToArray() : []);
             string behavior = pair.Value.GetProperty("behavior").GetString()!;
             var parsed = lines.Select(line => ParseProviderRule(line, behavior)).ToArray();
-            conditions.AddRange(parsed);
-            var rules = parsed.Select(SingBoxRouting.Condition).ToArray();
+            conditions.AddRange(parsed.SelectMany(Flatten).Where(condition => condition.Kind is "GEOIP" or "GEOSITE"));
+            var rules = MergeAlternatives(parsed.Select(SingBoxRouting.Condition));
             if (loaded is not null && rules.Length == 0)
                 throw new IOException($"Набор «{pair.Key}» не содержит правил.");
             return (object)new { type = "inline", tag = pair.Key, rules };
@@ -171,8 +182,34 @@ internal static class UnifiedRuleSets
         var lines = format == "yaml" ? SubscriptionRouting.ReadRulePayload(text) :
             text.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
                 .Where(line => !line.StartsWith('#')).ToArray();
-        if (lines.Length is 0 or > 200000)
+        if (lines.Length is 0 or > MaxRules)
             throw new IOException("Пустой или слишком большой набор правил.");
         return lines;
+    }
+
+    // A provider is an OR of all its entries. Merge only single-field array matches;
+    // multi-field/compound conditions remain separate so AND/NOT semantics do not change.
+    internal static Dictionary<string, object>[] MergeAlternatives(IEnumerable<Dictionary<string, object>> alternatives)
+    {
+        var result = new List<Dictionary<string, object>>();
+        var buckets = new Dictionary<string, (Dictionary<string, object> Rule, List<string> Values)>(StringComparer.Ordinal);
+        foreach (var fields in alternatives)
+        {
+            if (fields.Count == 1 && fields.First() is var field && field.Value is string[] values)
+            {
+                if (!buckets.TryGetValue(field.Key, out var bucket))
+                {
+                    bucket = (new Dictionary<string, object>(), new List<string>());
+                    buckets.Add(field.Key, bucket);
+                    result.Add(bucket.Rule);
+                }
+                bucket.Values.AddRange(values);
+            }
+            else
+                result.Add(fields);
+        }
+        foreach (var (key, bucket) in buckets)
+            bucket.Rule[key] = bucket.Values.ToArray();
+        return result.ToArray();
     }
 }

@@ -103,8 +103,8 @@ internal static class XrayConfig
             var provider = plan.RuleSets[condition.Value];
             string[] lines = loaded?.GetValueOrDefault(condition.Value) ??
                 (provider.TryGetProperty("payload", out var payload) ? payload.EnumerateArray().Select(item => item.GetString()!).ToArray() : []);
-            return lines.SelectMany(line => Conditions(UnifiedRuleSets.ParseProviderRule(line, provider.GetProperty("behavior").GetString()!),
-                plan, loaded, depth + 1)).ToArray();
+            return UnifiedRuleSets.MergeAlternatives(lines.SelectMany(line => Conditions(
+                UnifiedRuleSets.ParseProviderRule(line, provider.GetProperty("behavior").GetString()!), plan, loaded, depth + 1)));
         }
         if (condition.Kind == "OR")
             return condition.Children.SelectMany(child => Conditions(child, plan, loaded, depth + 1)).ToArray();

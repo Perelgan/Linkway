@@ -7,6 +7,13 @@ using System.Text.Json;
 using System.Xml.Linq;
 using VPNDesktop;
 
+if (args.Length == 4 && args[0] == "--large-rule-sets")
+{
+    try { await LargeRuleSetChecks.RunAsync(args[1], args[2], args[3]); }
+    catch (Exception error) { Console.Error.WriteLine(error); Environment.ExitCode = 1; }
+    return;
+}
+
 if (args.Contains("--network-safety", StringComparer.Ordinal))
 {
     await NetworkSafetyChecks.RunAsync();
