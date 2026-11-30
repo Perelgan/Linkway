@@ -34,7 +34,7 @@ internal sealed partial record UpdateVersion(Version Number, string? Prerelease)
     {
         get
         {
-            string series = Number.ToString(2);
+            string series = Number >= new Version(1, 6, 1) && Number.Build > 0 ? Number.ToString(3) : Number.ToString(2);
             if (BetaNumber is { } beta)
                 return $"{series}-beta.{beta}";
             if (Prerelease is not null)

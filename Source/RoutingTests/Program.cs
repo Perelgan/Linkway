@@ -71,6 +71,13 @@ if (args.Contains("--dns-config", StringComparer.Ordinal))
     return;
 }
 
+if (args.Length == 2 && args[0] == "--fake-ip")
+{
+    try { await FakeIpChecks.RunAsync(args[1]); }
+    catch (Exception error) { Console.Error.WriteLine(error); Environment.ExitCode = 1; }
+    return;
+}
+
 if (args.Contains("--ui", StringComparer.Ordinal))
 {
     int screenshots = Array.IndexOf(args, "--screenshots");

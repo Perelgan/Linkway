@@ -13,6 +13,10 @@ internal sealed partial class RoutingConfig
     public const string TunDevice = "Linkway";
     private const string DnsGroup = "VPNDesktop-DNS";
     internal const string BootstrapDns = "https://1.1.1.1/dns-query";
+    // Benchmarking addresses keep synthetic destinations outside Chromium's local
+    // address space. The TUN interface must use the same IPv6 subnet as DNS.
+    internal const string FakeIpRange6 = "2001:2::1/64";
+    internal const string TunAddress6 = "2001:2::1/126";
     private const string HealthUrl = "https://www.gstatic.com/generate_204";
     private const string ExcludedTypes = "direct|reject|rejectdrop|pass|passrule|compatible|dns|rematch|selector|fallback|urltest|loadbalance|relay";
 
@@ -70,7 +74,7 @@ internal sealed partial class RoutingConfig
         ["auto-detect-interface"] = true,
         ["strict-route"] = true,
         ["dns-hijack"] = new[] { "any:53", "tcp://any:53" },
-        ["inet6-address"] = new[] { "fdfe:dcba:9876::1/126" }
+        ["inet6-address"] = new[] { TunAddress6 }
     };
 
     public string Payload(bool tun)
@@ -403,7 +407,8 @@ internal sealed partial class RoutingConfig
             ["enable"] = true,
             ["ipv6"] = true,
             ["enhanced-mode"] = options.FakeIp ? "fake-ip" : "redir-host",
-            ["fake-ip-range6"] = "fd00:198:18::1/64",
+            ["fake-ip-range"] = "198.18.0.1/16",
+            ["fake-ip-range6"] = FakeIpRange6,
             ["fake-ip-filter"] = new[] { "*.local", "localhost" },
             ["default-nameserver"] = new[] { BootstrapDns },
             ["proxy-server-nameserver"] = new[] { BootstrapDns },
