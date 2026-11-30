@@ -354,23 +354,33 @@ internal sealed partial class Mihomo : IAsyncDisposable
 
     public async ValueTask DisposeAsync()
     {
-        if (tunRequested && !Exited)
+        try
         {
-            using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-            try
+            if (tunRequested && !Exited)
             {
-                await SendAsync(HttpMethod.Patch, "configs", new { tun = new { enable = false } }, deadline.Token);
-            }
-            catch (Exception e) when (e is HttpRequestException or OperationCanceledException)
-            {
-                // Closing the job also stops the core and closes its adapter handles.
+                using var deadline = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                try
+                {
+                    await SendAsync(HttpMethod.Patch, "configs", new { tun = new { enable = false } }, deadline.Token);
+                }
+                catch (Exception e) when (e is HttpRequestException or OperationCanceledException or IOException)
+                {
+                    // Closing the job also stops the core and closes its adapter handles.
+                }
             }
         }
-        api.Dispose();
-        job.Dispose();
-        try { await StopAsync(process); }
-        finally { localProxyGuard?.Dispose(); }
-        DeleteSession(directory);
+        finally
+        {
+            // Even an unexpected failure of the TUN API must not leave the core/driver running.
+            api.Dispose();
+            job.Dispose();
+            try { await StopAsync(process); }
+            finally
+            {
+                localProxyGuard?.Dispose();
+                DeleteSession(directory);
+            }
+        }
     }
 
     internal static async Task StopAsync(Process process)

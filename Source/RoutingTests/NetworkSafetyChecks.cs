@@ -31,7 +31,7 @@ internal static class NetworkSafetyChecks
         string pipeName = "Linkway.NetworkSafety.Test." + Guid.NewGuid().ToString("N");
         var guards = new List<FakeGuard>();
         var cores = new List<FakeCore>();
-        bool rejectTunnel = false, failStart = false, failAllow = false;
+        bool rejectTunnel = false, failStart = false, failAllow = false, failDispose = false;
         var host = new VpnSessionHost(pipeName, runtime, _ => throw new InvalidOperationException("Real proxy must not change"),
             () => throw new InvalidOperationException("Real proxy must not change"),
             _ => { var guard = new FakeGuard { FailAllow = failAllow }; guards.Add(guard); return guard; },
@@ -39,7 +39,7 @@ internal static class NetworkSafetyChecks
             (_, _, _) =>
             {
                 if (failStart) throw new IOException("Injected startup failure");
-                var core = new FakeCore(); cores.Add(core); return Task.FromResult<IAlternativeCore>(core);
+                var core = new FakeCore { FailDispose = failDispose }; cores.Add(core); return Task.FromResult<IAlternativeCore>(core);
             });
         var serving = host.ServeAsync();
         var profile = new Profile(Guid.NewGuid(), "Fixture", null, "", [new Node("Fixture", "Http")], "Fixture");
@@ -61,6 +61,11 @@ internal static class NetworkSafetyChecks
             await Start(expectSuccess: false);
             Require(guards[^1].Disposed && cores[^1].Disposed && !(await Status()).Guard, "TUN permission failure cleans core and guard");
             failAllow = false;
+
+            failAllow = failDispose = true;
+            await Start(expectSuccess: false);
+            Require(guards[^1].Disposed && cores[^1].Disposed && !(await Status()).Guard, "core disposal error still releases guard");
+            failAllow = failDispose = false;
 
             await Start(expectSuccess: false, confirm: false);
             Require(guards[^1].Disposed && cores[^1].Disposed && !(await Status()).Connected, "cancelled persistence cleans core and guard");
@@ -154,13 +159,18 @@ internal static class NetworkSafetyChecks
     private sealed class FakeCore : IAlternativeCore
     {
         public bool Exited { get; set; }
-        public bool Disposed;
+        public bool Disposed, FailDispose;
         public int Port => 32123;
         public CoreKind Kind => CoreKind.SingBox;
         public string Version => "fixture";
         public Task<(long Download, long Upload, ActiveConnection[] Connections)> GetTrafficAsync(CancellationToken token) =>
             Task.FromResult((0L, 0L, Array.Empty<ActiveConnection>()));
         public Task<int?> CheckMainRouteAsync(CancellationToken token) => Task.FromResult<int?>(1);
-        public ValueTask DisposeAsync() { Disposed = true; Exited = true; return ValueTask.CompletedTask; }
+        public ValueTask DisposeAsync()
+        {
+            Disposed = true; Exited = true;
+            if (FailDispose) throw new IOException("Injected core disposal failure");
+            return ValueTask.CompletedTask;
+        }
     }
 }
