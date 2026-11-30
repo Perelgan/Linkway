@@ -113,7 +113,22 @@
             <ScrollViewer x:Name="PageScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <Grid Margin="32,24,32,24" MaxWidth="950">
                     <StackPanel x:Name="ConnectionPage" AutomationProperties.Name="Страница подключения">
-                        <TextBlock Style="{StaticResource PageTitle}" Text="Подключение"/>
+                        <DockPanel Margin="0,0,0,20">
+                            <Border DockPanel.Dock="Right" Background="{DynamicResource Field}"
+                                    BorderBrush="{DynamicResource Line}" BorderThickness="1" CornerRadius="10"
+                                    HorizontalAlignment="Right" Margin="16,0,0,0">
+                                <local:ModeSwitchPanel x:Name="DashboardCoreSwitch" SegmentCount="3" Width="286" MinHeight="44"
+                                                       AutomationProperties.Name="Ядро подключения" ToolTipService.ShowOnDisabled="True">
+                                    <RadioButton x:Name="DashboardMihomo" Content="Mihomo" Tag="0" GroupName="DashboardCore"
+                                                 IsChecked="True" Style="{StaticResource ModeSegment}" Checked="DashboardCoreChanged"/>
+                                    <RadioButton x:Name="DashboardSingBox" Content="sing-box" Tag="1" Grid.Column="1" GroupName="DashboardCore"
+                                                 Style="{StaticResource ModeSegment}" Checked="DashboardCoreChanged"/>
+                                    <RadioButton x:Name="DashboardXray" Content="Xray" Tag="2" Grid.Column="2" GroupName="DashboardCore"
+                                                 Style="{StaticResource ModeSegment}" Checked="DashboardCoreChanged"/>
+                                </local:ModeSwitchPanel>
+                            </Border>
+                            <TextBlock Style="{StaticResource PageTitle}" Text="Подключение" Margin="0" VerticalAlignment="Center"/>
+                        </DockPanel>
                         <Border Style="{StaticResource Card}" Margin="0,0,0,16" Padding="0"
                                 Background="{DynamicResource Panel}">
                             <Grid ClipToBounds="True">

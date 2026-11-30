@@ -179,6 +179,7 @@ public partial class MainWindow
         ConnectionCore.IsEnabled = idle && !connected && !killSwitch && !backgroundUnavailable;
         bool alternative = (session?.Core ?? SelectedCore) != CoreKind.Mihomo;
         ConnectionCore.SelectedIndex = (int)(session?.Core ?? SelectedCore);
+        SyncDashboardCore();
         ConnectionCoreNote.Visibility = alternative ? Visibility.Visible : Visibility.Collapsed;
         ConnectionCoreNote.Text = "Экспериментальные режимы PROXY и TUN. " +
             "Ядро скачивается при первом подключении. Маршрутизация подписки преобразуется автоматически. " +

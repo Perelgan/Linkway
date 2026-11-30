@@ -210,6 +210,15 @@ public sealed class SettingsReveal : Decorator
 // Both the dashboard and settings use the same animated radio-button selector.
 public sealed class ModeSwitchPanel : Grid
 {
+    public static readonly DependencyProperty SegmentCountProperty = DependencyProperty.Register(
+        nameof(SegmentCount), typeof(int), typeof(ModeSwitchPanel),
+        new FrameworkPropertyMetadata(2, (owner, _) => ((ModeSwitchPanel)owner).UpdateColumns()),
+        value => value is int count && count >= 2);
+    public int SegmentCount
+    {
+        get => (int)GetValue(SegmentCountProperty);
+        set => SetValue(SegmentCountProperty, value);
+    }
     private readonly Border indicator;
     private readonly TranslateTransform slide = new();
 
@@ -234,12 +243,21 @@ public sealed class ModeSwitchPanel : Grid
 
     private void SelectionChanged(object sender, RoutedEventArgs args) => PositionIndicator(IsLoaded && IsVisible);
 
+    private void UpdateColumns()
+    {
+        ColumnDefinitions.Clear();
+        for (int index = 0; index < SegmentCount; index++)
+            ColumnDefinitions.Add(new ColumnDefinition());
+        SetColumnSpan(indicator, SegmentCount);
+        PositionIndicator(false);
+    }
+
     private void PositionIndicator(bool animate)
     {
         var selected = Children.OfType<RadioButton>().FirstOrDefault(button => button.IsChecked == true);
         indicator.Visibility = selected is null ? Visibility.Hidden : Visibility.Visible;
-        indicator.Width = Math.Max(0, ActualWidth / 2 - 8);
-        double target = selected is null ? 0 : GetColumn(selected) * ActualWidth / 2;
+        indicator.Width = Math.Max(0, ActualWidth / SegmentCount - 8);
+        double target = selected is null ? 0 : GetColumn(selected) * ActualWidth / SegmentCount;
         double current = slide.X;
         slide.BeginAnimation(TranslateTransform.XProperty, null);
         slide.X = target;

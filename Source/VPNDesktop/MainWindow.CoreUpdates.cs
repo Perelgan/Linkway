@@ -10,6 +10,32 @@ public partial class MainWindow
 {
     private CoreKind SelectedCore => Enum.IsDefined(clientSettings.Core) ? clientSettings.Core : CoreKind.Mihomo;
     private bool AlternativeSession => session is { Core: not CoreKind.Mihomo };
+    private bool syncingDashboardCore;
+
+    private void DashboardCoreChanged(object sender, RoutedEventArgs e)
+    {
+        if (syncingDashboardCore || !settingsInitialized || sender is not RadioButton { Tag: string tag })
+            return;
+        if (ConnectionCore.IsEnabled)
+            ConnectionCore.SelectedIndex = int.Parse(tag);
+        else
+            SyncDashboardCore();
+    }
+
+    private void SyncDashboardCore()
+    {
+        syncingDashboardCore = true;
+        try
+        {
+            var buttons = new[] { DashboardMihomo, DashboardSingBox, DashboardXray };
+            foreach (var button in buttons)
+                button.IsEnabled = ConnectionCore.IsEnabled;
+            buttons[(int)(session?.Core ?? SelectedCore)].IsChecked = true;
+            DashboardCoreSwitch.ToolTip = ConnectionCore.IsEnabled ? "Ядро подключения"
+                : "Для смены ядра сначала отключите VPN и снимите блокировку Kill Switch.";
+        }
+        finally { syncingDashboardCore = false; }
+    }
     private static string CoreName(CoreKind core) => core switch
     {
         CoreKind.SingBox => "sing-box",
