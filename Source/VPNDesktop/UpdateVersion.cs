@@ -84,6 +84,14 @@ internal sealed partial record UpdateVersion(Version Number, string? Prerelease)
             if (order != 0)
                 return order;
         }
+        // Starting with 1.6.3, betas extend an already published stable version.
+        // A subsequent stable patch still wins through the patch comparison above.
+        if (Number >= new Version(1, 6, 3))
+        {
+            int order = CurrentVersionOrder().CompareTo(other.CurrentVersionOrder());
+            if (order != 0)
+                return order;
+        }
         if (Prerelease == other.Prerelease)
             return other.Number.Build.CompareTo(Number.Build);
         if (Prerelease is null || other.Prerelease is null)
@@ -113,6 +121,8 @@ internal sealed partial record UpdateVersion(Version Number, string? Prerelease)
 
     private long Series16Order() => Number.Build <= 0 && BetaNumber is { } beta ? beta + 2L
         : Prerelease is null ? Math.Max(Number.Build, 0) : -1;
+
+    private int CurrentVersionOrder() => BetaNumber is not null ? 1 : Prerelease is null ? 0 : -1;
 
     public override string ToString()
     {

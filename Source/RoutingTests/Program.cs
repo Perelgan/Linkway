@@ -7,6 +7,13 @@ using System.Text.Json;
 using System.Xml.Linq;
 using VPNDesktop;
 
+if (args.Contains("--release-versions", StringComparer.Ordinal))
+{
+    try { ReleaseVersionChecks.Run(); }
+    catch (Exception error) { Console.Error.WriteLine(error); Environment.ExitCode = 1; }
+    return;
+}
+
 if (args.Length == 2 && args[0] == "--activate-existing")
 {
     Environment.ExitCode = ExistingInstanceActivation.TryActivate(args[1]) ? 0 : 1;
