@@ -14,6 +14,8 @@ public partial class App : Application
         return entry is not null;
     });
     private Mutex? instance;
+    private ExistingInstanceActivation? activation;
+    private bool activationRequested;
     internal static bool IsMachineInstallation => MachineInstallation.Value;
 
     protected override void OnStartup(StartupEventArgs e)
@@ -26,12 +28,18 @@ public partial class App : Application
         catch (UnauthorizedAccessException) { first = false; }
         if (!first)
         {
-            if (!windowsStartup)
-                MessageBox.Show("Linkway уже запущен. Откройте его из области уведомлений Windows.", "Linkway");
+            if (!windowsStartup && !ExistingInstanceActivation.TryActivate(identity.User!.Value))
+                MessageBox.Show("Не удалось открыть окно работающего Linkway. Попробуйте открыть его из области уведомлений Windows.", "Linkway");
             Shutdown();
             return;
         }
 
+        activation = new ExistingInstanceActivation(identity.User!.Value, () =>
+        {
+            activationRequested = true;
+            if (MainWindow is MainWindow existing)
+                existing.ShowFromTray();
+        });
         UpdateInstalledVersion();
         var window = new MainWindow(preview: false, windowsStartup: windowsStartup);
         MainWindow = window;
@@ -43,11 +51,14 @@ public partial class App : Application
             window.Loaded += HideStartupWindow;
         }
         window.Show();
+        if (activationRequested)
+            window.ShowFromTray();
 
         void HideStartupWindow(object sender, RoutedEventArgs args)
         {
             window.Loaded -= HideStartupWindow;
-            window.Hide();
+            if (!activationRequested)
+                window.Hide();
             window.Opacity = 1;
             window.ShowActivated = true;
             window.ShowInTaskbar = true;
@@ -86,6 +97,7 @@ public partial class App : Application
 
     protected override void OnExit(ExitEventArgs e)
     {
+        activation?.Dispose();
         instance?.Dispose();
         base.OnExit(e);
     }

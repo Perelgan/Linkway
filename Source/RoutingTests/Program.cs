@@ -7,6 +7,19 @@ using System.Text.Json;
 using System.Xml.Linq;
 using VPNDesktop;
 
+if (args.Length == 2 && args[0] == "--activate-existing")
+{
+    Environment.ExitCode = ExistingInstanceActivation.TryActivate(args[1]) ? 0 : 1;
+    return;
+}
+
+if (args.Contains("--window-activation", StringComparer.Ordinal))
+{
+    try { await WindowActivationChecks.RunAsync(); }
+    catch (Exception error) { Console.Error.WriteLine(error); Environment.ExitCode = 1; }
+    return;
+}
+
 if (args.Contains("--update-guard", StringComparer.Ordinal))
 {
     try { await UpdateGuardChecks.RunAsync(args.Contains("--wfp", StringComparer.Ordinal)); }

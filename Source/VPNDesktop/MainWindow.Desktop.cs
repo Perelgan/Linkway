@@ -190,8 +190,11 @@ public partial class MainWindow
             tray.ShowBalloonTip(3000, "Linkway", text, Forms.ToolTipIcon.Info);
     }
 
-    private void ShowFromTray()
+    internal void ShowFromTray()
     {
+        ShowActivated = true;
+        ShowInTaskbar = true;
+        Opacity = 1;
         Show();
         if (WindowState == WindowState.Minimized)
             WindowState = WindowState.Normal;

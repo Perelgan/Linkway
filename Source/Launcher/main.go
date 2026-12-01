@@ -71,6 +71,9 @@ func launchApplication(root string, args []string) error {
 	if err := command.Start(); err != nil {
 		return err
 	}
+	// Pass the shell's foreground permission through to the UI process. On a
+	// repeated launch it can then transfer that permission to the existing UI.
+	syscall.NewLazyDLL("user32.dll").NewProc("AllowSetForegroundWindow").Call(uintptr(command.Process.Pid))
 	return command.Process.Release()
 }
 
