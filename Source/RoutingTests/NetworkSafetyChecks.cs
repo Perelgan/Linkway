@@ -78,6 +78,7 @@ internal static class NetworkSafetyChecks
             Console.WriteLine("PASS Startup failure, TUN failure and cancelled confirmation release the Kill Switch");
 
             await Start(expectSuccess: true);
+            Require(!guards[^1].LanAllowed, "LAN disabled policy reaches the guard");
             host.ReleaseExpiredGuard(DateTimeOffset.UtcNow.AddHours(1));
             Require((await Status()).Guard && !guards[^1].Disposed, "healthy VPN retains protection");
             cores[^1].Exited = true;
@@ -98,7 +99,9 @@ internal static class NetworkSafetyChecks
             await Start(expectSuccess: false);
             Require(guards.All(guard => guard.Disposed) && !(await Status()).Guard, "failed recovery cannot retain old/new guard");
             failStart = false;
+            config = config with { BypassLan = true };
             await Start(expectSuccess: true);
+            Require(guards[^1].LanAllowed, "LAN enabled policy reaches the guard");
             Console.WriteLine("PASS Failed reconnect releases both old and new guards; subsequent start succeeds");
         }
         finally
@@ -151,6 +154,8 @@ internal static class NetworkSafetyChecks
 
     private sealed class FakeGuard : ISessionGuard
     {
+        public bool LanAllowed;
+        public void SetLanAccess(bool enabled) => LanAllowed = enabled;
         public bool Disposed, FailAllow;
         public void AllowTunAdapter() { if (FailAllow) throw new IOException("Injected permission failure"); }
         public void BlockTunAdapter() { }

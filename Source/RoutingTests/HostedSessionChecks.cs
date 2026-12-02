@@ -18,7 +18,8 @@ internal static class HostedSessionChecks
         File.Copy(Path.Combine(AppContext.BaseDirectory, "VPNDesktop.exe"), Path.Combine(runtime, DirectServerCheck.ExecutableName));
 
         int systemProxy = 0;
-        var host = new VpnSessionHost(pipeName, runtime, port => systemProxy = port, () => systemProxy = 0).ServeAsync();
+        var hostInstance = new VpnSessionHost(pipeName, runtime, port => systemProxy = port, () => systemProxy = 0);
+        var host = hostInstance.ServeAsync();
         var source = HostedSource.From(first with { CabinetPlanId = 4321 });
         var other = HostedSource.From(second);
         var config = new HostedConfiguration(source, first.Nodes[0].Name, [source, other], null, null, false, false, false);
@@ -83,8 +84,28 @@ internal static class HostedSessionChecks
                         new(RouteKind.Server, new RouteServer(RouteServer.SourceKey(source.Restore()), first.Nodes[0].Name)))]
                 }
             };
+            // Exercise live guard updates and failed-save rollback without global
+            // WFP filters or changing this fixture's proxy-only core into a TUN.
+            var lanGuard = new LanGuard();
+            typeof(VpnSessionHost).GetField("guard", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic)!
+                .SetValue(hostInstance, lanGuard);
             using (var ui = await OpenAsync(new("apply", changed)))
                 _ = await CommitAsync<HostedConnection>(ui, confirm: true);
+            if (!lanGuard.Allowed) throw new InvalidOperationException("Live LAN setting did not reach the guard.");
+            using (var ui = await OpenAsync(new("apply", changed with { BypassLan = false })))
+            {
+                try
+                {
+                    _ = await CommitAsync<HostedConnection>(ui, confirm: false);
+                    throw new InvalidOperationException("Cancelled LAN change was accepted.");
+                }
+                catch (IOException) { }
+            }
+            if (!lanGuard.Allowed) throw new InvalidOperationException("Failed LAN save did not restore previous guard policy.");
+            using (var ui = await OpenAsync(new("apply", changed with { BypassLan = false })))
+                _ = await CommitAsync<HostedConnection>(ui, confirm: true);
+            if (lanGuard.Allowed) throw new InvalidOperationException("Disabling LAN did not remove the guard permission.");
+            Console.WriteLine("PASS Live LAN guard enable/disable and cancelled-save rollback with the real Mihomo configuration lifecycle");
             if (await browser.GetStringAsync("http://background.test/", token) != "primary" ||
                 await browser.GetStringAsync("http://unmatched.test/", token) != "secondary" ||
                 (await SendAsync<HostedAttachment>(new("attach"))).Connection?.Started != connection.Started)
@@ -326,5 +347,15 @@ internal static class HostedSessionChecks
                 throw;
             }
         }
+    }
+
+    private sealed class LanGuard : ISessionGuard
+    {
+        internal bool Allowed;
+        public void SetLanAccess(bool enabled) => Allowed = enabled;
+        public void AllowTunAdapter() { }
+        public void BlockTunAdapter() { }
+        public IDisposable AllowServerProbe(string executable) => new LanGuard();
+        public void Dispose() { }
     }
 }

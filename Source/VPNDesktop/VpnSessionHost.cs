@@ -166,6 +166,7 @@ internal sealed class VpnSessionHost(string pipeName, string runtimeDirectory, A
                             stage = "включение Kill Switch";
                             guard = CreateGuard(Path.Combine(runtimeDirectory,
                                 config.Core == CoreKind.Xray ? XrayInstallation.ExecutableName : SingBoxInstallation.ExecutableName));
+                            guard.SetLanAccess(config.BypassLan);
                         }
                         stage = "запуск ядра и адаптера TUN";
                         IAlternativeCore alternate = startAlternative is not null ?
@@ -202,6 +203,7 @@ internal sealed class VpnSessionHost(string pipeName, string runtimeDirectory, A
                         {
                             stage = "включение Kill Switch";
                             guard = CreateGuard(candidate.ExecutablePath);
+                            guard.SetLanAccess(config.BypassLan);
                         }
                         stage = "создание адаптера TUN Mihomo";
                         await candidate.EnableTunAsync(token);
@@ -231,11 +233,21 @@ internal sealed class VpnSessionHost(string pipeName, string runtimeDirectory, A
             if (core is IAlternativeCore || config.Core != CoreKind.Mihomo)
                 throw new IOException("Для смены настроек этого ядра сначала отключите VPN.");
             var current = RequireCore();
-            await current.ApplyHostedRoutingAsync(source, config.Node, sources, config.Routing, config.BypassLan, async () =>
+            bool previousLan = current.BypassLan;
+            try
             {
-                guard?.AllowTunAdapter();
-                await ConfirmAsync(pipe, token);
-            }, token, config.Network);
+                await current.ApplyHostedRoutingAsync(source, config.Node, sources, config.Routing, config.BypassLan, async () =>
+                {
+                    guard?.AllowTunAdapter();
+                    guard?.SetLanAccess(config.BypassLan);
+                    await ConfirmAsync(pipe, token);
+                }, token, config.Network);
+            }
+            catch
+            {
+                guard?.SetLanAccess(previousLan);
+                throw;
+            }
             connection = connection! with { Source = config.Source, Node = config.Node };
             return connection;
         }

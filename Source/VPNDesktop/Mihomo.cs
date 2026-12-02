@@ -23,6 +23,7 @@ internal sealed partial class Mihomo : IAsyncDisposable
     private bool tunRequested;
     public int Port { get; }
     internal LocalProxyCredentials LocalProxy => currentConfig.LocalProxy;
+    internal bool BypassLan => currentConfig.BypassLan;
     private WindowsKillSwitch? localProxyGuard;
     private CoreStartupDiagnostics startupDiagnostics = new();
     public string ExecutablePath { get; }
@@ -258,7 +259,7 @@ internal sealed partial class Mihomo : IAsyncDisposable
     public async Task EnableTunAsync(CancellationToken cancellationToken)
     {
         tunRequested = true;
-        await SendTunControlAsync(api.BaseAddress!, api.DefaultRequestHeaders.Authorization, RoutingConfig.Tun(true, currentConfig.TunPerformance), cancellationToken);
+        await SendTunControlAsync(api.BaseAddress!, api.DefaultRequestHeaders.Authorization, RoutingConfig.Tun(true, currentConfig.TunPerformance, currentConfig.BypassLan), cancellationToken);
         await VerifyTunAsync(true, cancellationToken);
     }
 

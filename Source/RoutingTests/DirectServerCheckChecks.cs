@@ -151,6 +151,7 @@ internal static class DirectServerCheckChecks
 
     private sealed class FakeGuard : ISessionGuard
     {
+        public void SetLanAccess(bool enabled) { }
         public int Granted, Released;
         public bool Disposed;
         public void AllowTunAdapter() { }

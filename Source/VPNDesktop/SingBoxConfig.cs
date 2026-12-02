@@ -23,6 +23,7 @@ internal static class SingBoxConfig
                 ["address"] = new[] { "172.19.0.1/30", "fdfe:dcba:9876::1/126" }, ["auto_route"] = true,
                 ["strict_route"] = true, ["stack"] = performance.StackName, ["dns_mode"] = "hijack" };
             if (performance.Mtu != 0) tun["mtu"] = performance.Mtu;
+            tun["route_exclude_address"] = config.BypassLan ? LocalNetworkPolicy.Networks.ToArray() : Array.Empty<string>();
             inbounds.Add(tun);
         }
         var rules = SingBoxRouting.Rules(plan, config.Tun);

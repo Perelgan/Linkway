@@ -19,9 +19,9 @@ internal static class RuntimeCompatibility
     // UI changes do not affect runtime compatibility; core/driver changes are hashed.
     internal static string Revision(CoreKind core) => core switch
     {
-        CoreKind.Mihomo => "mihomo-config-3-network-control-1",
-        CoreKind.SingBox => "sing-box-config-2-network-control-1",
-        CoreKind.Xray => "xray-config-2-network-control-1",
+        CoreKind.Mihomo => "mihomo-config-3-network-control-1-lan-1",
+        CoreKind.SingBox => "sing-box-config-2-network-control-1-lan-1",
+        CoreKind.Xray => "xray-config-2-network-control-1-lan-1",
         _ => throw new IOException("Неизвестное ядро VPN.")
     };
 

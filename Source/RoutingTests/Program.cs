@@ -7,6 +7,13 @@ using System.Text.Json;
 using System.Xml.Linq;
 using VPNDesktop;
 
+if (args.Contains("--lan-access", StringComparer.Ordinal))
+{
+    try { await LanAccessChecks.RunAsync(args.Contains("--wfp", StringComparer.Ordinal)); }
+    catch (Exception error) { Console.Error.WriteLine(error); Environment.ExitCode = 1; }
+    return;
+}
+
 if (args.Contains("--release-versions", StringComparer.Ordinal))
 {
     try { ReleaseVersionChecks.Run(); }

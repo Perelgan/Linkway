@@ -7,6 +7,7 @@ namespace VPNDesktop;
 
 internal interface ISessionGuard : IDisposable
 {
+    void SetLanAccess(bool enabled);
     void AllowTunAdapter();
     void BlockTunAdapter();
     IDisposable AllowServerProbe(string executable);

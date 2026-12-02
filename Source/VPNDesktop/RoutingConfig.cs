@@ -37,6 +37,7 @@ internal sealed partial class RoutingConfig
     public bool UsesAutomaticServerSelection { get; private init; }
     internal PerformanceOptions Performance { get; private set; } = new();
     internal PerformanceOptions TunPerformance { get; set; } = new();
+    internal bool BypassLan { get; private init; }
 
     private RoutingConfig(int port, int controller, string secret)
     {
@@ -67,7 +68,7 @@ internal sealed partial class RoutingConfig
         return this;
     }
 
-    public static Dictionary<string, object> Tun(bool enabled, PerformanceOptions? performance = null)
+    public static Dictionary<string, object> Tun(bool enabled, PerformanceOptions? performance = null, bool bypassLan = false)
     {
         performance ??= new();
         performance.Validate();
@@ -83,13 +84,14 @@ internal sealed partial class RoutingConfig
             ["inet6-address"] = new[] { TunAddress6 }
         };
         if (performance.Mtu != 0) tun["mtu"] = performance.Mtu;
+        tun["route-exclude-address"] = bypassLan ? LocalNetworkPolicy.Networks.ToArray() : Array.Empty<string>();
         return tun;
     }
 
     public string Payload(bool tun)
     {
         WithLocalProxy(LocalProxy);
-        configuration["tun"] = Tun(tun, TunPerformance);
+        configuration["tun"] = Tun(tun, TunPerformance, BypassLan);
         // Mihomo reads the payload as YAML, which rejects JSON's escaped surrogate halves.
         return EscapedSurrogatePair().Replace(JsonSerializer.Serialize(configuration), static escape =>
             string.Concat(escape.Groups[1].Value,
@@ -152,7 +154,7 @@ internal sealed partial class RoutingConfig
         performance.Validate();
         var config = new RoutingConfig(port, controller, secret)
         {
-            Performance = performance, TunPerformance = performance,
+            Performance = performance, TunPerformance = performance, BypassLan = bypassLan,
             UsesAutomaticServerSelection = network?.Strategy == ServerStrategy.Fastest
         };
         var catalog = Catalog(sources.Prepend(primary));
@@ -200,12 +202,9 @@ internal sealed partial class RoutingConfig
 
         if (bypassLan)
         {
-            config.Rules.AddRange([
-                "DOMAIN-SUFFIX,local,DIRECT", "IP-CIDR,10.0.0.0/8,DIRECT,no-resolve",
-                "IP-CIDR,172.16.0.0/12,DIRECT,no-resolve", "IP-CIDR,192.168.0.0/16,DIRECT,no-resolve",
-                "IP-CIDR,169.254.0.0/16,DIRECT,no-resolve", "IP-CIDR6,fc00::/7,DIRECT,no-resolve",
-                "IP-CIDR6,fe80::/10,DIRECT,no-resolve"
-            ]);
+            config.Rules.Add("DOMAIN-SUFFIX,local,DIRECT");
+            config.Rules.AddRange(LocalNetworkPolicy.Networks.Select(network =>
+                $"{(network.Contains(':') ? "IP-CIDR6" : "IP-CIDR")},{network},DIRECT,no-resolve"));
         }
         if (network is not null)
         {
