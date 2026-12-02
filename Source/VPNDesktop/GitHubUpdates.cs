@@ -100,6 +100,9 @@ internal static partial class GitHubUpdates
                 break;
         }
 
+        // Optional discovery has its own short budget and must not invalidate a
+        // complete REST result when the REST deadline is nearly exhausted.
+        await SupplementFromFeedAsync(releases, experimental, Http, cancellationToken);
         return OrderReleases(releases);
     }
 
