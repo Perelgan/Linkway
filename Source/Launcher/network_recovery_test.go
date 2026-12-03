@@ -35,7 +35,7 @@ func TestRecoveryTargetsOnlyOwnSessionAndInstallation(t *testing.T) {
 		path    string
 		allowed bool
 	}{
-		{filepath.Join(root, "Libraries", "VPNDesktop.App.exe"), true},
+		{filepath.Join(root, "Libraries", "Linkway.App.exe"), true},
 		{filepath.Join(local, "VPNDesktop", name, "Linkway.Session.exe"), true},
 		{filepath.Join(program, name, "Linkway.Session.exe"), true},
 		{filepath.Join(program, name, "Linkway.UpdateGuard.exe"), true},
@@ -44,7 +44,7 @@ func TestRecoveryTargetsOnlyOwnSessionAndInstallation(t *testing.T) {
 		{filepath.Join(local, "VPNDesktop", prefix+"not-a-guid", "Linkway.Session.exe"), false},
 		{filepath.Join(root, "Libraries", "mihomo.exe"), false},
 		{filepath.Join(root, "OtherVPN", "sing-box.exe"), false},
-		{filepath.Join(`C:\OtherLinkway`, "Libraries", "VPNDesktop.App.exe"), false},
+		{filepath.Join(`C:\OtherLinkway`, "Libraries", "Linkway.App.exe"), false},
 	}
 	for _, item := range cases {
 		if got := recoveryProcessPath(item.path, root, local, program, sid, 3); got != item.allowed {

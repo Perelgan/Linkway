@@ -3,7 +3,7 @@ using System.IO.Pipes;
 using System.Net.Http;
 using System.Net.NetworkInformation;
 using System.Security.Principal;
-using VPNDesktop;
+using Linkway;
 
 internal static class NetworkSafetyChecks
 {

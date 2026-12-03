@@ -2,7 +2,7 @@ using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
-using VPNDesktop;
+using Linkway;
 
 internal static class CabinetUiFixture
 {

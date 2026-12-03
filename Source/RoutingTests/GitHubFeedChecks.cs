@@ -3,7 +3,7 @@ using System.Net.Http;
 using System.Text;
 using System.Text.Json;
 using System.Xml.Linq;
-using VPNDesktop;
+using Linkway;
 
 internal static class GitHubFeedChecks
 {
@@ -96,12 +96,12 @@ internal static class GitHubFeedChecks
         tag_name = tag, prerelease, draft,
         assets = new[]
         {
-            new { name = "VPNDesktop-win-x64.zip", state = "uploaded", size = 123,
+            new { name = "Linkway-win-x64.zip", state = "uploaded", size = 123,
                 digest = digest ? "sha256:" + new string('a', 64) : null,
-                browser_download_url = $"https://github.com/Perelgan/Linkway/releases/download/{tag}/VPNDesktop-win-x64.zip" },
-            new { name = "VPNDesktop-win-x64.files.json", state = "uploaded", size = 42,
+                browser_download_url = $"https://github.com/Perelgan/Linkway/releases/download/{tag}/Linkway-win-x64.zip" },
+            new { name = "Linkway-win-x64.files.json", state = "uploaded", size = 42,
                 digest = (string?)("sha256:" + new string('b', 64)),
-                browser_download_url = $"https://github.com/Perelgan/Linkway/releases/download/{tag}/VPNDesktop-win-x64.files.json" }
+                browser_download_url = $"https://github.com/Perelgan/Linkway/releases/download/{tag}/Linkway-win-x64.files.json" }
         }
     };
 

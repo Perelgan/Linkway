@@ -1,9 +1,9 @@
 [CmdletBinding()]
-param([Parameter(Mandatory)][string] $Archive)
+param([Parameter(Mandatory)][string] $Archive, [string] $BundleName = 'Linkway')
 
 $ErrorActionPreference = 'Stop'
 $archivePath = [IO.Path]::GetFullPath($Archive)
-$output = Join-Path (Split-Path -Parent $archivePath) 'VPNDesktop-win-x64.files.json'
+$output = [IO.Path]::ChangeExtension($archivePath, '.files.json')
 $stream = [IO.File]::OpenRead($archivePath)
 try {
     $reader = [IO.BinaryReader]::new($stream, [Text.Encoding]::UTF8, $true)
@@ -43,7 +43,7 @@ try {
                 throw 'ZIP entry does not match its directory.'
             }
             if ($name.EndsWith('/')) { continue }
-            if (!$name.StartsWith('VPNDesktop/', [StringComparison]::Ordinal) -or ($flags -band 1) -or $method -notin @(0, 8)) {
+            if (!$name.StartsWith("$BundleName/", [StringComparison]::Ordinal) -or ($flags -band 1) -or $method -notin @(0, 8)) {
                 throw 'Unsupported ZIP entry for range updates.'
             }
             $stream.Position = $localOffset
@@ -57,7 +57,7 @@ try {
             try { $hash = (Get-FileHash -InputStream $content -Algorithm SHA256).Hash }
             finally { $content.Dispose() }
             [ordered]@{
-                Path = $name.Substring('VPNDesktop/'.Length)
+                Path = $name.Substring($BundleName.Length + 1)
                 Size = [long]$size
                 Sha256 = $hash.ToLowerInvariant()
                 Offset = $offset

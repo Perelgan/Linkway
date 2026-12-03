@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-const fixtureDll = "Libraries\\VPNDesktop.dll"
+const fixtureDll = "Libraries\\Linkway.dll"
 
 func writeFixture(t *testing.T, root, name, value string) {
 	t.Helper()
@@ -33,13 +33,13 @@ func readFixture(t *testing.T, root, name string) string {
 func fixtureTrees(t *testing.T) (string, string, string) {
 	root := t.TempDir()
 	stage := filepath.Join(root, ".vpn-update-00000000000000000000000000000001")
-	payload := filepath.Join(stage, "package", "VPNDesktop")
+	payload := filepath.Join(stage, "package", "Linkway")
 	for _, dir := range []string{"Libraries", "Languages", "Licenses"} {
 		if err := os.MkdirAll(filepath.Join(root, dir), 0700); err != nil {
 			t.Fatal(err)
 		}
 	}
-	for _, name := range []string{launcherName, "README.md", fixtureDll, "Libraries\\VPNDesktop.App.exe",
+	for _, name := range []string{launcherName, "README.md", fixtureDll, "Libraries\\Linkway.App.exe",
 		"Libraries\\mihomo.exe", "Libraries\\wintun.dll", "Libraries\\coreclr.dll"} {
 		writeFixture(t, root, name, "same "+name)
 		writeFixture(t, payload, name, "same "+name)
@@ -181,7 +181,7 @@ func TestUpdatedApplicationLaunches(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	app := filepath.Join("Libraries", "VPNDesktop.App.exe")
+	app := filepath.Join("Libraries", "Linkway.App.exe")
 	if err := os.WriteFile(filepath.Join(payload, app), fixture, 0700); err != nil {
 		t.Fatal(err)
 	}

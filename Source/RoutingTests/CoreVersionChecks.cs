@@ -3,7 +3,7 @@ using System.IO.Compression;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
-using VPNDesktop;
+using Linkway;
 
 internal static class CoreVersionChecks
 {

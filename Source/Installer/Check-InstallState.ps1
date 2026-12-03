@@ -40,8 +40,8 @@ try {
 
     $session = [Diagnostics.Process]::GetCurrentProcess().SessionId
     if ($machine) {
-        $active = Get-Process -Name 'Linkway.Session', 'Linkway.UpdateGuard', 'VPNDesktop.App' -ErrorAction SilentlyContinue |
-            Where-Object { $_.ProcessName -in @('Linkway.Session', 'Linkway.UpdateGuard') -or $_.Path -ieq (Join-Path $directory 'Libraries\VPNDesktop.App.exe') }
+        $active = Get-Process -Name 'Linkway.Session', 'Linkway.UpdateGuard', 'Linkway.App', 'VPNDesktop.App' -ErrorAction SilentlyContinue |
+            Where-Object { $_.ProcessName -in @('Linkway.Session', 'Linkway.UpdateGuard') -or $_.Path -ieq (Join-Path $directory 'Libraries\Linkway.App.exe') -or $_.Path -ieq (Join-Path $directory 'Libraries\VPNDesktop.App.exe') }
         if ($active) { exit 10 }
     }
     foreach ($name in @("Local\VPNDesktop-$sid", "Local\Linkway.Session.v1.$sid.$session", "Local\Linkway.UpdateGuard.v1.$sid.$session")) {
@@ -65,7 +65,8 @@ try {
         }
         if ($task) {
             $xml = [xml] $task.Xml
-            if ($xml.Task.Actions.Exec.Command -ieq $env:LINKWAY_SETUP_LAUNCHER) { exit 11 }
+            if ($xml.Task.Actions.Exec.Command -ieq $env:LINKWAY_SETUP_LAUNCHER -or
+                $xml.Task.Actions.Exec.Command -ieq (Join-Path $directory 'VPNDesktop.exe')) { exit 11 }
         }
     }
     exit 0

@@ -5,7 +5,7 @@ using System.Net.Sockets;
 using System.Reflection;
 using System.Text.Json;
 using System.Xml.Linq;
-using VPNDesktop;
+using Linkway;
 
 internal static class LanAccessChecks
 {

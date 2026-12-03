@@ -139,6 +139,7 @@ func recoverUpdates(root string) error {
 			}
 			continue
 		}
+		// This fallback journal predates the Linkway file naming migration.
 		_, err = os.Lstat(filepath.Join(stage, "package", "VPNDesktop", "VPNDesktop.exe"))
 		switch {
 		case err == nil:

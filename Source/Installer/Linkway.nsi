@@ -27,8 +27,8 @@ Var RegisteredDirectory
 
 Name "${APP_NAME}"
 OutFile "${SETUP_FILE}"
-Icon "..\VPNDesktop\Assets\Linkway.ico"
-UninstallIcon "..\VPNDesktop\Assets\Linkway.ico"
+Icon "..\Linkway\Assets\Linkway.ico"
+UninstallIcon "..\Linkway\Assets\Linkway.ico"
 VIProductVersion "${FILE_VERSION}"
 VIAddVersionKey "ProductName" "Linkway"
 VIAddVersionKey "FileDescription" "Linkway Windows Installer"
@@ -42,7 +42,7 @@ VIAddVersionKey "LegalCopyright" "Perelgan"
 !insertmacro MUI_PAGE_DIRECTORY
 !insertmacro MUI_PAGE_COMPONENTS
 !insertmacro MUI_PAGE_INSTFILES
-!define MUI_FINISHPAGE_RUN "$INSTDIR\VPNDesktop.exe"
+!define MUI_FINISHPAGE_RUN "$INSTDIR\Linkway.exe"
 !define MUI_FINISHPAGE_RUN_NOTCHECKED
 !define MUI_FINISHPAGE_RUN_FUNCTION LaunchLinkway
 !insertmacro MUI_PAGE_FINISH
@@ -54,7 +54,7 @@ VIAddVersionKey "LegalCopyright" "Perelgan"
     InitPluginsDir
     File "/oname=$PLUGINSDIR\Check-InstallState.ps1" "${CHECK_STATE}"
     System::Call 'Kernel32::SetEnvironmentVariableW(w "LINKWAY_SETUP_UNINSTALL", w "${Uninstall}")'
-    System::Call 'Kernel32::SetEnvironmentVariableW(w "LINKWAY_SETUP_LAUNCHER", w "$INSTDIR\VPNDesktop.exe")'
+    System::Call 'Kernel32::SetEnvironmentVariableW(w "LINKWAY_SETUP_LAUNCHER", w "$INSTDIR\Linkway.exe")'
     System::Call 'Kernel32::SetEnvironmentVariableW(w "LINKWAY_SETUP_DIRECTORY", w "$INSTDIR")'
     System::Call 'Kernel32::SetEnvironmentVariableW(w "LINKWAY_SETUP_REGISTERED", w "$RegisteredDirectory")'
     System::Call 'Kernel32::SetEnvironmentVariableW(w "LINKWAY_SETUP_SCOPE", w "$MultiUser.InstallMode")'
@@ -121,12 +121,17 @@ Section "Linkway"
     ClearErrors
     File /r "${BUNDLE_DIR}\*.*"
     IfErrors failed
+    ; Preserve custom/pinned shortcuts and existing scheduled task actions.
+    ${If} ${FileExists} "$INSTDIR\VPNDesktop.exe"
+        CopyFiles /SILENT "$INSTDIR\Linkway.exe" "$INSTDIR\VPNDesktop.exe"
+        IfErrors failed
+    ${EndIf}
     WriteUninstaller "$INSTDIR\Uninstall.exe"
     IfErrors failed
     WriteRegStr SHCTX "${APP_KEY}" "DisplayName" "${APP_NAME}"
     WriteRegStr SHCTX "${APP_KEY}" "DisplayVersion" "${APP_VERSION}"
     WriteRegStr SHCTX "${APP_KEY}" "Publisher" "Perelgan"
-    WriteRegStr SHCTX "${APP_KEY}" "DisplayIcon" "$INSTDIR\VPNDesktop.exe"
+    WriteRegStr SHCTX "${APP_KEY}" "DisplayIcon" "$INSTDIR\Linkway.exe"
     WriteRegStr SHCTX "${APP_KEY}" "InstallLocation" "$INSTDIR"
     WriteRegStr SHCTX "${APP_KEY}" "UninstallString" '$\"$INSTDIR\Uninstall.exe$\"'
     WriteRegStr SHCTX "${APP_KEY}" "QuietUninstallString" '$\"$INSTDIR\Uninstall.exe$\" /S'
@@ -145,12 +150,12 @@ Section "Linkway"
 SectionEnd
 
 Section "Ярлык в меню Пуск" SecStartMenu
-    CreateShortcut "$SMPROGRAMS\${APP_NAME}.lnk" "$INSTDIR\VPNDesktop.exe"
-    CreateShortcut "$SMPROGRAMS\${APP_NAME} — восстановление сети.lnk" "$INSTDIR\VPNDesktop.exe" "--restore-network"
+    CreateShortcut "$SMPROGRAMS\${APP_NAME}.lnk" "$INSTDIR\Linkway.exe"
+    CreateShortcut "$SMPROGRAMS\${APP_NAME} — восстановление сети.lnk" "$INSTDIR\Linkway.exe" "--restore-network"
 SectionEnd
 
 Section /o "Ярлык на рабочем столе" SecDesktop
-    CreateShortcut "$DESKTOP\${APP_NAME}.lnk" "$INSTDIR\VPNDesktop.exe"
+    CreateShortcut "$DESKTOP\${APP_NAME}.lnk" "$INSTDIR\Linkway.exe"
 SectionEnd
 
 Function DirectorySelected
@@ -187,7 +192,7 @@ Function LoadShortcutChoices
 FunctionEnd
 
 Function LaunchLinkway
-    ExecShell "open" "$WINDIR\explorer.exe" '$\"$INSTDIR\VPNDesktop.exe$\"' SW_SHOWNORMAL
+    ExecShell "open" "$WINDIR\explorer.exe" '$\"$INSTDIR\Linkway.exe$\"' SW_SHOWNORMAL
 FunctionEnd
 
 Function un.onInit
@@ -212,9 +217,9 @@ FunctionEnd
 
 Section "Uninstall"
     !insertmacro CheckState 1
-    ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "VPNDesktop"
-    StrCmp $0 '$\"$INSTDIR\VPNDesktop.exe$\"' 0 +2
-    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "VPNDesktop"
+    ReadRegStr $0 HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Linkway"
+    StrCmp $0 '$\"$INSTDIR\Linkway.exe$\"' 0 +2
+    DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "Linkway"
     !include "${UNINSTALL_FILES}"
     Delete "$SMPROGRAMS\${APP_NAME}.lnk"
     Delete "$SMPROGRAMS\${APP_NAME} — восстановление сети.lnk"

@@ -2,7 +2,7 @@ using System.Diagnostics;
 using System.Windows;
 using System.Windows.Interop;
 using System.Windows.Threading;
-using VPNDesktop;
+using Linkway;
 
 internal static class WindowActivationChecks
 {

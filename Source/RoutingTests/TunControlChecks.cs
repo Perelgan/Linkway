@@ -4,7 +4,7 @@ using System.Net.Http.Headers;
 using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
-using VPNDesktop;
+using Linkway;
 
 internal static class TunControlChecks
 {

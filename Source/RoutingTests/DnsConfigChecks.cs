@@ -1,5 +1,5 @@
 using System.Text.Json;
-using VPNDesktop;
+using Linkway;
 
 internal static class DnsConfigChecks
 {

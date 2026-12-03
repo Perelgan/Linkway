@@ -4,7 +4,7 @@ using System.IO.Pipes;
 using System.Net;
 using System.Net.Sockets;
 using System.Security.Principal;
-using VPNDesktop;
+using Linkway;
 
 internal static class DirectServerCheckChecks
 {
@@ -18,7 +18,7 @@ internal static class DirectServerCheckChecks
         {
             foreach (string file in Directory.EnumerateFiles(appDirectory))
                 File.Copy(file, Path.Combine(scratch, Path.GetFileName(file)));
-            string app = File.Exists(Path.Combine(scratch, "VPNDesktop.App.exe")) ? "VPNDesktop.App.exe" : "VPNDesktop.exe";
+            string app = File.Exists(Path.Combine(scratch, "Linkway.App.exe")) ? "Linkway.App.exe" : "Linkway.exe";
             File.Copy(Path.Combine(scratch, app), Path.Combine(scratch, DirectServerCheck.ExecutableName));
             using var origin = new TcpListener(IPAddress.Loopback, 0);
             origin.Start();

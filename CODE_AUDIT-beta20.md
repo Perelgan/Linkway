@@ -2,7 +2,7 @@
 
 Дата: 30 ноября 2026 года.
 
-Область проверки: Windows-клиент в `Source/VPNDesktop`, фоновый процесс и адаптеры Mihomo/sing-box/Xray, Go-лаунчер и обновлятор в `Source/Launcher`, поддерживаемые PowerShell-скрипты сборки и установщика. Отдельный Android-порт не входит в этот Windows-релиз.
+Область проверки: Windows-клиент в `Source/Linkway`, фоновый процесс и адаптеры Mihomo/sing-box/Xray, Go-лаунчер и обновлятор в `Source/Launcher`, поддерживаемые PowerShell-скрипты сборки и установщика. Отдельный Android-порт не входит в этот Windows-релиз.
 
 ## Исправленные ошибки
 

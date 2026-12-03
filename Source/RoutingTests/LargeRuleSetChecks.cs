@@ -3,7 +3,7 @@ using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Text.Json;
-using VPNDesktop;
+using Linkway;
 
 internal static class LargeRuleSetChecks
 {

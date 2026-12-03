@@ -15,8 +15,21 @@ import (
 	"syscall"
 )
 
+var launcherName = "Linkway.exe"
+var bundleName = "Linkway"
+
+// Old release layouts remain installable (including version selection/rollback).
+// These values are scoped to one serialized installation transaction.
+func selectPackage(stage string) func() {
+	oldLauncher, oldBundle := launcherName, bundleName
+	launcherName, bundleName = "Linkway.exe", "Linkway"
+	if !isPlainDirectory(filepath.Join(stage, "package", bundleName)) && isPlainDirectory(filepath.Join(stage, "package", "VPNDesktop")) {
+		launcherName, bundleName = "VPNDesktop.exe", "VPNDesktop"
+	}
+	return func() { launcherName, bundleName = oldLauncher, oldBundle }
+}
+
 const (
-	launcherName      = "VPNDesktop.exe"
 	manifestName      = "update-files.json"
 	journalName       = "file-transaction.json"
 	maxUpdateMetadata = 2 << 20
@@ -46,11 +59,18 @@ type manifestEntry struct {
 }
 
 func installFiles(root, stage string) error {
-	payload := filepath.Join(stage, "package", "VPNDesktop")
+	reset := selectPackage(stage)
+	defer reset()
+	payload := filepath.Join(stage, "package", bundleName)
 	if !isPlainDirectory(filepath.Dir(payload)) || !isPlainDirectory(payload) {
 		return errors.New("Не удалось найти распакованную сборку обновления.")
 	}
 	for _, name := range append(append([]string{}, payloadItems...), launcherName) {
+		if name == launcherName {
+			if _, err := os.Lstat(filepath.Join(root, name)); errors.Is(err, os.ErrNotExist) {
+				continue // Switching between a canonical and historical package layout.
+			}
+		}
 		if err := validatePayloadItem(root, name); err != nil {
 			return err
 		}
@@ -114,8 +134,8 @@ func planFiles(root, payload, stage string) (fileTransaction, error) {
 			}
 		}
 	}
-	for _, name := range []string{launcherName, "README.md", filepath.Join("Libraries", "VPNDesktop.App.exe"),
-		filepath.Join("Libraries", "VPNDesktop.dll"), filepath.Join("Libraries", "mihomo.exe"), filepath.Join("Libraries", "wintun.dll")} {
+	for _, name := range []string{launcherName, "README.md", filepath.Join("Libraries", bundleName+".App.exe"),
+		filepath.Join("Libraries", bundleName+".dll"), filepath.Join("Libraries", "mihomo.exe"), filepath.Join("Libraries", "wintun.dll")} {
 		if target[strings.ToLower(name)] == "" {
 			return fileTransaction{}, errors.New("Список файлов обновления неполный.")
 		}
@@ -214,7 +234,7 @@ func managedFile(name string, allowLauncher bool) bool {
 	}
 	first, rest, nested := strings.Cut(strings.ToLower(name), string(filepath.Separator))
 	if !nested {
-		return first == "readme.md" || allowLauncher && first == "vpndesktop.exe"
+		return first == "readme.md" || allowLauncher && first == strings.ToLower(launcherName)
 	}
 	return rest != "" && (first == "libraries" || first == "languages" || first == "licenses")
 }
@@ -441,6 +461,8 @@ func readMetadata(stage, name string, result any) (bool, error) {
 }
 
 func recoverFileUpdate(root, stage string) (bool, error) {
+	reset := selectPackage(stage)
+	defer reset()
 	var plan fileTransaction
 	found, err := readMetadata(stage, journalName, &plan)
 	if err != nil || !found {
@@ -460,7 +482,7 @@ func recoverFileUpdate(root, stage string) (bool, error) {
 	if plan.Committed {
 		return true, nil
 	}
-	payload := filepath.Join(stage, "package", "VPNDesktop")
+	payload := filepath.Join(stage, "package", bundleName)
 	if plan.LauncherChanged {
 		if _, err := os.Lstat(filepath.Join(payload, launcherName)); errors.Is(err, os.ErrNotExist) {
 			// An atomic launcher replacement completed the transaction.

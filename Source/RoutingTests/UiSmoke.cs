@@ -5,7 +5,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Path = System.Windows.Shapes.Path;
-using VPNDesktop;
+using Linkway;
 
 internal static class UiSmoke
 {
@@ -613,7 +613,7 @@ internal static class UiSmoke
                 content.Children.Add(combo);
                 content.Children.Add(new Border { Height = 1500 });
                 var scroll = new ScrollViewer { Content = content, Height = 180, Width = 400 };
-                var host = new Grid(); host.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/VPNDesktop;component/Controls.xaml", UriKind.Relative) });
+                var host = new Grid(); host.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/Linkway;component/Controls.xaml", UriKind.Relative) });
                 // Use the live window's theme resources for the isolated visual tree.
                 host.Resources.MergedDictionaries.Add(window.Resources);
                 host.Children.Add(scroll);

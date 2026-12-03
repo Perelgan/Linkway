@@ -1,7 +1,7 @@
 using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
-using VPNDesktop;
+using Linkway;
 
 internal static class SupportUiFixture
 {

@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [string] $OutputDirectory = (Join-Path $PSScriptRoot 'dist\VPNDesktop'),
+    [string] $OutputDirectory = (Join-Path $PSScriptRoot 'dist\Linkway'),
     [switch] $ReleaseArchive,
     [switch] $Installer,
     [string] $InstallerCompiler = 'makensis.exe'
@@ -8,11 +8,11 @@ param(
 
 $ErrorActionPreference = 'Stop'
 if ($Installer) { $ReleaseArchive = $true }
-$project = Join-Path $PSScriptRoot 'VPNDesktop\VPNDesktop.csproj'
+$project = Join-Path $PSScriptRoot 'Linkway\Linkway.csproj'
 $cache = Join-Path $PSScriptRoot 'build-cache'
 $bundle = [IO.Path]::GetFullPath($OutputDirectory)
-if ($ReleaseArchive -and (Split-Path -Leaf $bundle) -cne 'VPNDesktop') {
-    throw 'A release bundle must be named VPNDesktop.'
+if ($ReleaseArchive -and (Split-Path -Leaf $bundle) -cne 'Linkway') {
+    throw 'A release bundle must be named Linkway.'
 }
 if (Test-Path -LiteralPath $bundle) {
     throw 'Choose an output directory that does not exist.'
@@ -46,7 +46,7 @@ if (!(Test-Path -LiteralPath $mihomoLicense)) {
 dotnet publish $project -c Release -r win-x64 --self-contained true -o $libraries -p:RuntimeFrameworkVersion=10.0.15 -p:DebugType=None
 if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed' }
 
-Rename-Item -LiteralPath (Join-Path $libraries 'VPNDesktop.exe') -NewName 'VPNDesktop.App.exe'
+Rename-Item -LiteralPath (Join-Path $libraries 'Linkway.exe') -NewName 'Linkway.App.exe'
 foreach ($directory in Get-ChildItem -LiteralPath $libraries -Directory) {
     if (Get-ChildItem -LiteralPath $directory.FullName -File -Filter '*.resources.dll' | Select-Object -First 1) {
         if ($directory.Parent.FullName -ne $libraries -or ($directory.Attributes -band [IO.FileAttributes]::ReparsePoint)) {
@@ -64,15 +64,16 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'LICENSE-YamlDotNet.txt') -Desti
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot '..\README.md') -Destination $bundle
 
 $launcherSources = @((Join-Path $PSScriptRoot 'Launcher\main.go'), (Join-Path $PSScriptRoot 'Launcher\update.go'), (Join-Path $PSScriptRoot 'Launcher\update_files.go'), (Join-Path $PSScriptRoot 'Launcher\network_recovery.go'))
-go build -trimpath -ldflags '-H windowsgui -s -w' -o (Join-Path $bundle 'VPNDesktop.exe') @launcherSources
+go build -trimpath -ldflags '-H windowsgui -s -w' -o (Join-Path $bundle 'Linkway.exe') @launcherSources
 if ($LASTEXITCODE -ne 0) { throw 'Go launcher build failed' }
-& (Join-Path $PSScriptRoot 'Launcher/Set-Icon.ps1') -Executable (Join-Path $bundle 'VPNDesktop.exe') `
-    -Icon (Join-Path $PSScriptRoot 'VPNDesktop/Assets/Linkway.ico')
+& (Join-Path $PSScriptRoot 'Launcher/Set-Icon.ps1') -Executable (Join-Path $bundle 'Linkway.exe') `
+    -Icon (Join-Path $PSScriptRoot 'Linkway/Assets/Linkway.ico')
 
 if ($ReleaseArchive) {
-    $archive = Join-Path (Split-Path -Parent $bundle) 'VPNDesktop-win-x64.zip'
+    $archive = Join-Path (Split-Path -Parent $bundle) 'Linkway-win-x64.zip'
     Compress-Archive -LiteralPath $bundle -DestinationPath $archive -Force
     & (Join-Path $PSScriptRoot 'write-update-manifest.ps1') -Archive $archive
+    & (Join-Path $PSScriptRoot 'build-legacy-update.ps1') -BundleDirectory $bundle
     if ($Installer) {
         & (Join-Path $PSScriptRoot 'build-installer.ps1') -BundleDirectory $bundle -Compiler $InstallerCompiler
     }

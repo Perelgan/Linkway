@@ -2,7 +2,7 @@ using System.IO;
 using System.Net;
 using System.Net.Sockets;
 using System.Windows.Threading;
-using VPNDesktop;
+using Linkway;
 
 internal static class UpdateGuardChecks
 {

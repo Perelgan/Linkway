@@ -87,7 +87,8 @@ func recoveryMessage(message string, flags uintptr) uintptr {
 }
 
 func recoveryProcessPath(path, root, localData, programFiles, sid string, session uint32) bool {
-	if strings.EqualFold(filepath.Clean(path), filepath.Join(root, "Libraries", "VPNDesktop.App.exe")) {
+	if strings.EqualFold(filepath.Clean(path), filepath.Join(root, "Libraries", "Linkway.App.exe")) ||
+		strings.EqualFold(filepath.Clean(path), filepath.Join(root, "Libraries", "VPNDesktop.App.exe")) {
 		return true
 	}
 	if !strings.EqualFold(filepath.Base(path), "Linkway.Session.exe") && !strings.EqualFold(filepath.Base(path), "Linkway.UpdateGuard.exe") {
@@ -146,7 +147,7 @@ func stopRecoveryProcessPass(root, sid string) error {
 	}
 	for ; next == nil; next = syscall.Process32Next(snapshot, &entry) {
 		name := syscall.UTF16ToString(entry.ExeFile[:])
-		if !strings.EqualFold(name, "Linkway.Session.exe") && !strings.EqualFold(name, "VPNDesktop.App.exe") && !strings.EqualFold(name, "Linkway.UpdateGuard.exe") {
+		if !strings.EqualFold(name, "Linkway.Session.exe") && !strings.EqualFold(name, "Linkway.App.exe") && !strings.EqualFold(name, "VPNDesktop.App.exe") && !strings.EqualFold(name, "Linkway.UpdateGuard.exe") {
 			continue
 		}
 		processSession, err := recoverySession(entry.ProcessID)

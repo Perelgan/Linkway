@@ -5,7 +5,21 @@ using System.Net.Sockets;
 using System.Text;
 using System.Text.Json;
 using System.Xml.Linq;
-using VPNDesktop;
+using Linkway;
+
+if (args is ["--legacy-update-package", string oldAssembly, string archive, string manifest])
+{
+    try { LegacyPackageChecks.Run(oldAssembly, archive, manifest); }
+    catch (Exception error) { Console.Error.WriteLine(error); Environment.ExitCode = 1; }
+    return;
+}
+
+if (args.Contains("--branding", StringComparer.Ordinal))
+{
+    try { BrandingChecks.Run(); }
+    catch (Exception error) { Console.Error.WriteLine(error); Environment.ExitCode = 1; }
+    return;
+}
 
 if (args.Length >= 1 && args[0] == "--routing-monitor-ui")
 {
@@ -156,7 +170,7 @@ if (args.Contains("--ui", StringComparer.Ordinal))
 
 using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(75));
 var token = timeout.Token;
-string scratch = Path.Combine(Path.GetTempPath(), "VPNDesktop-routing-tests", Guid.NewGuid().ToString("N"));
+string scratch = Path.Combine(Path.GetTempPath(), "Linkway-routing-tests", Guid.NewGuid().ToString("N"));
 Directory.CreateDirectory(scratch);
 
 try
@@ -197,7 +211,7 @@ try
     Require(experimental.Select(build => build.Version.ToString()).SequenceEqual(["1.3.0-beta.10", "1.3.0-beta.2", "1.2.0", "1.1.0"]),
         "Experimental channel includes older builds and sorts numeric prerelease identifiers");
     var earlier = stable.Single(build => build.Version == UpdateVersion.Parse("1.1.0"));
-    Require(earlier.Download.AbsolutePath.EndsWith("/v1.1.0/VPNDesktop-win-x64.zip", StringComparison.Ordinal),
+    Require(earlier.Download.AbsolutePath.EndsWith("/v1.1.0/Linkway-win-x64.zip", StringComparison.Ordinal),
         "An older selection retains its exact archive URL");
     Require(UpdateVersion.Parse("1.2.0")!.CompareTo(UpdateVersion.Parse("1.2.0-rc.1")) > 0,
         "A stable release supersedes a prerelease of the same version");
@@ -250,7 +264,7 @@ try
         RouteProbeTarget.Parse("ftp://example.org") is null, "Route probe extracts IDN and IPv6 destinations without credentials or path");
 
     const string startupSid = "S-1-5-21-111-222-333-1001";
-    const string startupLauncher = @"C:\Portable Apps\VPN & test\VPNDesktop.exe";
+    const string startupLauncher = @"C:\Portable Apps\VPN & test\Linkway.exe";
     var startupTask = XElement.Parse(WindowsVpnStartup.TaskXml(startupLauncher, startupSid));
     var taskSchema = startupTask.Name.Namespace;
     Require(startupTask.Descendants(taskSchema + "UserId").Select(element => element.Value).SequenceEqual([startupSid, startupSid]) &&
@@ -298,9 +312,9 @@ try
             {
                 new
                 {
-                    name = "VPNDesktop-win-x64.zip", state = "uploaded", size = 1024,
+                    name = "Linkway-win-x64.zip", state = "uploaded", size = 1024,
                     digest = withDigest ? "sha256:" + new string('0', 64) : null,
-                    browser_download_url = $"{GitHubUpdates.ReleasesUrl}/download/{tag}/VPNDesktop-win-x64.zip"
+                    browser_download_url = $"{GitHubUpdates.ReleasesUrl}/download/{tag}/Linkway-win-x64.zip"
                 }
             }
         };

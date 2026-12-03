@@ -1,5 +1,5 @@
 using System.Text.Json;
-using VPNDesktop;
+using Linkway;
 
 internal static class ReleaseVersionChecks
 {
@@ -42,11 +42,11 @@ internal static class ReleaseVersionChecks
         draft,
         assets = new[] { new
         {
-            name = "VPNDesktop-win-x64.zip",
+            name = "Linkway-win-x64.zip",
             state = "uploaded",
             size = 1024,
             digest = "sha256:" + new string('a', 64),
-            browser_download_url = $"https://github.com/Perelgan/Linkway/releases/download/v{version}/VPNDesktop-win-x64.zip"
+            browser_download_url = $"https://github.com/Perelgan/Linkway/releases/download/v{version}/Linkway-win-x64.zip"
         } }
     };
 

@@ -1,6 +1,6 @@
 using System.IO;
 using System.Text.Json;
-using VPNDesktop;
+using Linkway;
 
 internal static class RuntimeReplacementChecks
 {
@@ -15,7 +15,7 @@ internal static class RuntimeReplacementChecks
             foreach (var core in Enum.GetValues<CoreKind>())
             {
                 string original = RuntimeCompatibility.Fingerprint(scratch, core, false, RuntimeCompatibility.Revision(core));
-                File.WriteAllText(Path.Combine(scratch, "VPNDesktop.dll"), Guid.NewGuid().ToString());
+                File.WriteAllText(Path.Combine(scratch, "Linkway.dll"), Guid.NewGuid().ToString());
                 Require(original == RuntimeCompatibility.Fingerprint(scratch, core, false, RuntimeCompatibility.Revision(core)), "UI-only files must not reconnect the VPN.");
                 Require(original != RuntimeCompatibility.Fingerprint(scratch, core, false, "next-config"), "Configuration changes must reconnect the VPN.");
                 string executable = Path.Combine(scratch, RuntimeCompatibility.Executable(core));

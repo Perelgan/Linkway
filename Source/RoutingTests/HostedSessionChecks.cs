@@ -3,7 +3,7 @@ using System.IO.Pipes;
 using System.Net;
 using System.Net.Http;
 using System.Security.Principal;
-using VPNDesktop;
+using Linkway;
 
 internal static class HostedSessionChecks
 {
@@ -13,9 +13,9 @@ internal static class HostedSessionChecks
         string runtime = Path.Combine(scratch, "background-runtime");
         Directory.CreateDirectory(runtime);
         File.Copy(Path.Combine(AppContext.BaseDirectory, "mihomo.exe"), Path.Combine(runtime, "mihomo.exe"));
-        foreach (string name in new[] { "VPNDesktop.dll", "VPNDesktop.deps.json", "VPNDesktop.runtimeconfig.json", "YamlDotNet.dll" })
+        foreach (string name in new[] { "Linkway.dll", "Linkway.deps.json", "Linkway.runtimeconfig.json", "YamlDotNet.dll" })
             File.Copy(Path.Combine(AppContext.BaseDirectory, name), Path.Combine(runtime, name));
-        File.Copy(Path.Combine(AppContext.BaseDirectory, "VPNDesktop.exe"), Path.Combine(runtime, DirectServerCheck.ExecutableName));
+        File.Copy(Path.Combine(AppContext.BaseDirectory, "Linkway.exe"), Path.Combine(runtime, DirectServerCheck.ExecutableName));
 
         int systemProxy = 0;
         var hostInstance = new VpnSessionHost(pipeName, runtime, port => systemProxy = port, () => systemProxy = 0);
@@ -136,7 +136,7 @@ internal static class HostedSessionChecks
             throw new InvalidOperationException("Explicit disconnect did not clean up the background VPN.");
         File.Delete(Path.Combine(runtime, "mihomo.exe"));
         File.Delete(Path.Combine(runtime, "session-host.lock"));
-        foreach (string name in new[] { "VPNDesktop.dll", "VPNDesktop.deps.json", "VPNDesktop.runtimeconfig.json", "YamlDotNet.dll", DirectServerCheck.ExecutableName })
+        foreach (string name in new[] { "Linkway.dll", "Linkway.deps.json", "Linkway.runtimeconfig.json", "YamlDotNet.dll", DirectServerCheck.ExecutableName })
             File.Delete(Path.Combine(runtime, name));
         Directory.Delete(runtime);
         Console.WriteLine("PASS Disconnect releases the background session and its simulated system proxy");

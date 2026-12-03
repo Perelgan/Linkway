@@ -3,7 +3,7 @@ using System.Net;
 using System.Net.Http;
 using System.Text;
 using System.Text.Json;
-using VPNDesktop;
+using Linkway;
 
 internal static class CabinetChecks
 {

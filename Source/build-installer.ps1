@@ -18,7 +18,7 @@ if ($Compiler -eq 'makensis.exe' -and !(Get-Command $Compiler -ErrorAction Silen
 }
 $bundle = (Resolve-Path -LiteralPath $BundleDirectory).Path
 $out = Split-Path -Parent $bundle
-$manifestPath = Join-Path $out 'VPNDesktop-win-x64.files.json'
+$manifestPath = Join-Path $out 'Linkway-win-x64.files.json'
 $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
 $files = @(Get-ChildItem -LiteralPath $bundle -File -Recurse -Force)
 if ($files.Count -ne $manifest.Files.Count) { throw 'The bundle differs from the release manifest.' }
@@ -26,7 +26,7 @@ if ($files.Count -ne $manifest.Files.Count) { throw 'The bundle differs from the
 $deletions = [Collections.Generic.List[string]]::new()
 $directories = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
 foreach ($entry in $manifest.Files) {
-    if ($entry.Path -notmatch '^(?:VPNDesktop\.exe|README\.md|(?:Libraries|Languages|Licenses)/(?:[\w.-]+/)*[\w.-]+)$' -or
+    if ($entry.Path -notmatch '^(?:Linkway\.exe|README\.md|(?:Libraries|Languages|Licenses)/(?:[\w.-]+/)*[\w.-]+)$' -or
         ($entry.Path -split '/') -contains '..') { throw 'Unexpected path in the release manifest.' }
     $file = Get-Item -LiteralPath (Join-Path $bundle $entry.Path)
     if ($file.PSIsContainer -or ($file.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $file.Length -ne $entry.Size -or
@@ -43,7 +43,7 @@ foreach ($directory in $directories | Sort-Object Length -Descending) {
     $deletions.Add(('RMDir "$INSTDIR\{0}"' -f $directory))
 }
 
-$version = (Get-Item -LiteralPath (Join-Path $bundle 'Libraries/VPNDesktop.dll')).VersionInfo.ProductVersion.Split('+')[0]
+$version = (Get-Item -LiteralPath (Join-Path $bundle 'Libraries/Linkway.dll')).VersionInfo.ProductVersion.Split('+')[0]
 if ($version -notmatch '^(?<major>\d+)\.(?<minor>\d+)(?:\.(?<patch>\d+))?(?:-beta\.(?<beta>\d+))?$') {
     throw 'Unexpected Linkway product version.'
 }

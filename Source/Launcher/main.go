@@ -28,7 +28,7 @@ func main() {
 		if err != nil {
 			message := "Не удалось установить обновление Linkway."
 			if installed {
-				message = "Обновление Linkway установлено. Откройте VPNDesktop.exe вручную."
+				message = "Обновление Linkway установлено. Откройте Linkway.exe вручную."
 			}
 			showError(message + "\n\n" + err.Error())
 			os.Exit(1)
@@ -66,7 +66,11 @@ func startApplication() error {
 
 func launchApplication(root string, args []string) error {
 	libraries := filepath.Join(root, "Libraries")
-	command := exec.Command(filepath.Join(libraries, "VPNDesktop.App.exe"), args...)
+	app := filepath.Join(libraries, "Linkway.App.exe")
+	if _, err := os.Stat(app); os.IsNotExist(err) {
+		app = filepath.Join(libraries, "VPNDesktop.App.exe")
+	}
+	command := exec.Command(app, args...)
 	command.Dir = libraries
 	if err := command.Start(); err != nil {
 		return err
