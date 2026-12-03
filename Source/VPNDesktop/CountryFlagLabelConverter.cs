@@ -21,7 +21,7 @@ public sealed class CountryFlagLabelConverter : IValueConverter
     public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture) =>
         throw new NotSupportedException();
 
-    private static (BitmapSource? Flag, string Label) Split(string label)
+    internal static (BitmapSource? Flag, string Label) Split(string label)
     {
         ReadOnlySpan<char> name = label.AsSpan().TrimStart();
         if (name.Length < 2)

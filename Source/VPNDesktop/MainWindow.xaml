@@ -837,8 +837,14 @@
                             </ListBox>
                         </StackPanel>
                         <StackPanel x:Name="RoutingConnectionsPane" Visibility="Collapsed" Margin="0,12,0,0">
-                            <Button x:Name="RoutingRuleFromConnection" Content="Создать правило" Style="{StaticResource RouteAction}"
-                                    HorizontalAlignment="Right" Click="AddRuleFromConnection" AutomationProperties.Name="Создать правило из соединения"/>
+                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                <Button x:Name="RoutingPauseConnections" Content="Пауза" Style="{StaticResource RouteAction}"
+                                        MinWidth="120" Margin="0,0,8,0" Click="ToggleRoutingConnectionsPause"
+                                        ToolTip="Приостанавливает только обновление списка. VPN продолжает работать."
+                                        AutomationProperties.Name="Приостановить обновление списка соединений"/>
+                                <Button x:Name="RoutingRuleFromConnection" Content="Создать правило" Style="{StaticResource RouteAction}"
+                                        Click="AddRuleFromConnection" AutomationProperties.Name="Создать правило из соединения"/>
+                            </StackPanel>
                             <TextBlock x:Name="RoutingMonitorStatus" Foreground="{DynamicResource Muted}" TextWrapping="Wrap" Margin="4,8,0,8"/>
                             <ListBox x:Name="RoutingConnectionList" Style="{StaticResource RouteList}" ItemContainerStyle="{StaticResource RouteRow}"
                                      MaxHeight="465" SelectionChanged="RoutingConnectionChanged" AutomationProperties.Name="Активные соединения">
@@ -846,7 +852,7 @@
                                     <DataTemplate>
                                         <StackPanel>
                                             <TextBlock Text="{Binding Destination}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                            <TextBlock Text="{Binding Details}" Foreground="{DynamicResource Muted}" FontSize="{StaticResource CaptionSize}" Margin="0,3,0,0"
+                                            <local:FlaggedTextBlock Label="{Binding Details}" Foreground="{DynamicResource Muted}" FontSize="{StaticResource CaptionSize}" Margin="0,3,0,0"
                                                        TextTrimming="CharacterEllipsis" ToolTip="{Binding Details}"/>
                                         </StackPanel>
                                     </DataTemplate>

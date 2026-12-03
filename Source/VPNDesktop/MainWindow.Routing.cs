@@ -16,6 +16,9 @@ public partial class MainWindow
     private RoutingLibrary routing = RoutingLibrary.Create();
     private bool routingReadable;
     private bool pollingConnections;
+    private bool routingConnectionsPaused;
+    private bool routingConnectionsRefreshRequested;
+    private long routingConnectionsRevision;
     private bool routingEmergency;
     private readonly DispatcherTimer routingMonitor = new() { Interval = TimeSpan.FromSeconds(2) };
 
@@ -68,13 +71,18 @@ public partial class MainWindow
         RoutingDown.IsEnabled = canEdit && index >= 0 && index + 1 < draft!.Rules.Length;
         RoutingToggleRule.Content = index >= 0 && RoutingDraft?.Rules.ElementAtOrDefault(index) is { Enabled: false }
             ? "Включить" : "Отключить";
-        RoutingRuleFromConnection.IsEnabled = idle && routingReadable && session is not null
+        RoutingRuleFromConnection.IsEnabled = idle && routingReadable
             && RoutingConnectionList.SelectedItem is ActiveConnection;
+        RoutingPauseConnections.IsEnabled = !closing && (session is not null || routingConnectionsPaused);
+        if (routingConnectionsPaused) ShowRoutingConnectionCount();
         if (session is null)
         {
             routingEmergency = false;
-            RoutingConnectionList.ItemsSource = null;
-            RoutingMonitorStatus.Text = "Подключите VPN, чтобы увидеть соединения Mihomo.";
+            if (!routingConnectionsPaused)
+            {
+                RoutingConnectionList.ItemsSource = null;
+                RoutingMonitorStatus.Text = "Подключите VPN, чтобы увидеть соединения Mihomo.";
+            }
         }
         if (routingReadable)
             RoutingActiveLabel.Text = routingEmergency ? "Состояние применения требует проверки. Примените профиль ещё раз."
@@ -306,31 +314,73 @@ public partial class MainWindow
                 SelectedRoutingRuleIndex);
     });
 
+    private void ToggleRoutingConnectionsPause(object sender, RoutedEventArgs e)
+    {
+        routingConnectionsPaused = !routingConnectionsPaused;
+        routingConnectionsRevision++;
+        RoutingPauseConnections.Content = routingConnectionsPaused ? "Продолжить" : "Пауза";
+        System.Windows.Automation.AutomationProperties.SetName(RoutingPauseConnections, routingConnectionsPaused
+            ? "Продолжить обновление списка соединений" : "Приостановить обновление списка соединений");
+        ShowRoutingConnectionCount();
+        UpdateRoutingControls(!busy && !closing);
+        if (!routingConnectionsPaused)
+        {
+            if (pollingConnections) routingConnectionsRefreshRequested = true;
+            else PollRoutingConnections();
+        }
+    }
+
+    private void ShowRoutingConnectionCount()
+    {
+        int count = RoutingConnectionList.Items.Count;
+        RoutingMonitorStatus.Text = routingConnectionsPaused
+            ? $"Обновление приостановлено · соединений: {count}.{(session is null ? " VPN отключён." : "")}"
+            : session?.Core == CoreKind.Xray
+            ? "Xray предоставляет общий объём трафика. Монитор отдельных соединений пока недоступен."
+            : count == 0 ? "Сейчас нет активных соединений." : $"Соединений: {count}";
+    }
+
+    private bool CanApplyRoutingConnections(VpnSessionClient core, long revision) =>
+        session == core && !closing && !busy && !routingConnectionsPaused && routingConnectionsRevision == revision &&
+        RoutingNav.IsChecked == true && RoutingConnectionsTab.IsChecked == true;
+
+    private bool ApplyRoutingConnectionSnapshot(VpnSessionClient core, long revision, ActiveConnection[] connections)
+    {
+        if (!CanApplyRoutingConnections(core, revision)) return false;
+        string? selection = (RoutingConnectionList.SelectedItem as ActiveConnection)?.Id;
+        RoutingConnectionList.ItemsSource = connections;
+        RoutingConnectionList.SelectedItem = connections.FirstOrDefault(item => item.Id == selection);
+        ShowRoutingConnectionCount();
+        return true;
+    }
+
     private async void PollRoutingConnections()
     {
-        if (closing || busy || pollingConnections || RoutingNav.IsChecked != true ||
+        if (closing || busy || pollingConnections || routingConnectionsPaused || RoutingNav.IsChecked != true ||
             RoutingConnectionsTab.IsChecked != true || session is not { } core)
             return;
+        long revision = routingConnectionsRevision;
         pollingConnections = true;
         try
         {
             var connections = await core.GetConnectionsAsync(lifetime.Token);
-            if (session != core || closing || busy)
-                return;
-            string? selection = (RoutingConnectionList.SelectedItem as ActiveConnection)?.Id;
-            RoutingConnectionList.ItemsSource = connections;
-            RoutingConnectionList.SelectedItem = connections.FirstOrDefault(item => item.Id == selection);
-            RoutingMonitorStatus.Text = core.Core == CoreKind.Xray
-                ? "Xray предоставляет общий объём трафика. Монитор отдельных соединений пока недоступен."
-                : connections.Length == 0 ? "Сейчас нет активных соединений." : $"Соединений: {connections.Length}";
+            ApplyRoutingConnectionSnapshot(core, revision, connections);
         }
-        catch (Exception) when (closing || session != core) { }
+        catch (Exception) when (!CanApplyRoutingConnections(core, revision)) { }
         catch (Exception)
         {
             RoutingConnectionList.ItemsSource = null;
             RoutingMonitorStatus.Text = "Не удалось получить список соединений Mihomo.";
         }
-        finally { pollingConnections = false; }
+        finally
+        {
+            pollingConnections = false;
+            if (routingConnectionsRefreshRequested)
+            {
+                routingConnectionsRefreshRequested = false;
+                PollRoutingConnections();
+            }
+        }
     }
 
     private async void AddRuleFromConnection(object sender, RoutedEventArgs e) => await EditDraftAsync(profile =>
