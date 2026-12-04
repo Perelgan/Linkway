@@ -52,6 +52,7 @@ internal static class CabinetChecks
 
     internal static async Task RunAsync()
     {
+        await CheckSessionRejectionAsync();
         using var handler = new CabinetFixture();
         using var http = new HttpClient(handler);
         var api = new CabinetApi(http);
@@ -167,6 +168,51 @@ internal static class CabinetChecks
         await CabinetOperation.ExecuteAsync("Purchase", () => { sequence.Add("refresh"); return Task.FromResult("token"); },
             _ => { sequence.Add("write"); return Task.FromResult(1); }, value => sequence.Add(value ?? "clear"));
         Require(sequence.SequenceEqual(["refresh", "Purchase", "write", "clear"]), "Journal ordering protects a crash between sending and receiving.");
+    }
+
+    private static async Task CheckSessionRejectionAsync()
+    {
+        using var handler = new SessionFixture();
+        using var http = new HttpClient(handler);
+        var api = new CabinetApi(http);
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+        var ct = timeout.Token;
+        async Task CheckFailure(Func<Task> action, HttpStatusCode status, bool expired)
+        {
+            handler.Status = status;
+            try { await action(); }
+            catch (CabinetApiException error)
+            {
+                Require(error.Status == status && (error is CabinetSessionExpiredException) == expired,
+                    "Only a refresh-token 401 invalidates the saved sign-in.");
+                return;
+            }
+            throw new InvalidOperationException("Expected cabinet rejection.");
+        }
+        await CheckFailure(() => api.RefreshAsync("fixture-refresh", ct), HttpStatusCode.Unauthorized, true);
+        await CheckFailure(() => api.LoginAsync("fixture@example.test", "fixture", ct), HttpStatusCode.Unauthorized, false);
+        await CheckFailure(() => api.GetPlanListAsync("fixture-access", ct), HttpStatusCode.Unauthorized, false);
+        await CheckFailure(() => api.GetBalanceAsync("fixture-access", ct), HttpStatusCode.Unauthorized, false);
+        await CheckFailure(() => api.GetSupportConfigAsync("fixture-access", ct), HttpStatusCode.Unauthorized, false);
+        await CheckFailure(() => api.RefreshAsync("fixture-refresh", ct), HttpStatusCode.Forbidden, false);
+        await CheckFailure(() => api.RefreshAsync("fixture-refresh", ct), HttpStatusCode.TooManyRequests, false);
+        await CheckFailure(() => api.RefreshAsync("fixture-refresh", ct), HttpStatusCode.ServiceUnavailable, false);
+        handler.Status = HttpStatusCode.OK;
+        var tokens = await api.RefreshAsync("fixture-refresh", ct);
+        Require(tokens.AccessToken == "rotated-access" && tokens.RefreshToken == "rotated-refresh",
+            "Successful refresh still returns rotated credentials.");
+        Console.WriteLine("PASS Cabinet session rejection: refresh 401 expires sign-in; login, subscriptions, balance, support 401 and refresh 403/429/503 do not");
+    }
+
+    private sealed class SessionFixture : HttpMessageHandler
+    {
+        internal HttpStatusCode Status;
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken ct) =>
+            Task.FromResult(new HttpResponseMessage(Status)
+            {
+                Content = new StringContent("""{"access_token":"rotated-access","refresh_token":"rotated-refresh"}""",
+                    Encoding.UTF8, "application/json")
+            });
     }
 
     private static void CheckEncryptedSession()

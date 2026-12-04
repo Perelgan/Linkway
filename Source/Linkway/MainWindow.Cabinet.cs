@@ -245,10 +245,14 @@ public partial class MainWindow
             if (refreshAccount)
                 await LoadCabinetCommerceAsync();
         }
-        catch (CabinetApiException error) when (error.Status == HttpStatusCode.Unauthorized)
+        catch (CabinetSessionExpiredException)
         {
             await ClearCabinetSessionAsync();
             throw new IOException("Сессия кабинета истекла. Войдите в аккаунт снова.");
+        }
+        catch (CabinetApiException error) when (error.Status == HttpStatusCode.Unauthorized)
+        {
+            throw new IOException("Кабинет отклонил запрос. Вход сохранён. Попробуйте обновить данные позже.");
         }
     }
 
@@ -271,10 +275,14 @@ public partial class MainWindow
     private async Task RunCabinetAsync(Func<Task> action) => await RunAsync(async () =>
     {
         try { await action(); }
-        catch (CabinetApiException error) when (error.Status == HttpStatusCode.Unauthorized)
+        catch (CabinetSessionExpiredException)
         {
             await ClearCabinetSessionAsync();
             SetCabinetStatus("Сессия кабинета истекла. Войдите в аккаунт снова.");
+        }
+        catch (CabinetApiException error) when (error.Status == HttpStatusCode.Unauthorized && cabinetSession is not null)
+        {
+            SetCabinetStatus("Кабинет отклонил запрос. Вход сохранён. Попробуйте обновить данные позже.");
         }
         catch (Exception error) when (error is IOException or CabinetApiException)
         {

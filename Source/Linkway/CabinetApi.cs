@@ -135,8 +135,19 @@ internal sealed partial class CabinetApi
             ? plan.DisplayName : null;
     }
 
-    public Task<Tokens> RefreshAsync(string refreshToken, CancellationToken ct) =>
-        ReadAsync<Tokens>(HttpMethod.Post, "auth/refresh", new { refresh_token = refreshToken }, null, ct);
+    public async Task<Tokens> RefreshAsync(string refreshToken, CancellationToken ct)
+    {
+        try
+        {
+            return await ReadAsync<Tokens>(HttpMethod.Post, "auth/refresh", new { refresh_token = refreshToken }, null, ct);
+        }
+        catch (CabinetApiException error) when (error.Status == HttpStatusCode.Unauthorized)
+        {
+            // Only rejection of the refresh credential proves the saved session is invalid.
+            // A 401 from subscriptions, commerce or support must not sign the user out.
+            throw new CabinetSessionExpiredException();
+        }
+    }
 
     public async Task LogoutAsync(string refreshToken, CancellationToken ct)
     {
@@ -246,7 +257,7 @@ internal sealed partial class CabinetApi
     }
 }
 
-internal sealed class CabinetApiException(HttpStatusCode status, string? detail = null) : Exception(
+internal class CabinetApiException(HttpStatusCode status, string? detail = null) : Exception(
     (int)status is >= 400 and < 500 && detail is { Length: > 0 and <= 400 } && !detail.Any(char.IsControl)
     ? detail : status switch
 {
@@ -261,3 +272,5 @@ internal sealed class CabinetApiException(HttpStatusCode status, string? detail 
 {
     public HttpStatusCode Status { get; } = status;
 }
+
+internal sealed class CabinetSessionExpiredException() : CabinetApiException(HttpStatusCode.Unauthorized);
