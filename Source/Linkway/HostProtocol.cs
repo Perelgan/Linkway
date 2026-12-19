@@ -21,6 +21,7 @@ internal sealed record HostedConfiguration(HostedSource Source, string Node, Hos
 {
     public LocalProxyCredentials LocalProxy { get; init; } = LocalProxyCredentials.Generate();
     public string? ClientExecutable { get; init; }
+    public bool AutomaticStart { get; init; }
     public bool PreparedRouting { get; init; }
     public IReadOnlyDictionary<string, string[]>? PreparedRuleSets { get; init; }
 }

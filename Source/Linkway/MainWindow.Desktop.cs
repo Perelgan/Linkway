@@ -256,6 +256,34 @@ public partial class MainWindow
         retryAt = DateTimeOffset.UtcNow.AddSeconds(4);
     }
 
+    private async Task ConnectAutomaticallyAsync()
+    {
+        if (!CanStartAutomatically(TunSafety.EnsureAvailable, WindowsProxy.HasConfiguredProxy))
+            return;
+        await ConnectServerAsync(SelectedServer, automatic: true);
+    }
+
+    private bool CanStartAutomatically(Action checkAdapters, Func<bool> hasProxy)
+    {
+        try
+        {
+            checkAdapters();
+            if (!hasProxy())
+                return true;
+            Message.Text = "Автоподключение пропущено. В Windows уже настроен прокси.";
+        }
+        catch (Exception error) when (error is IOException or System.ComponentModel.Win32Exception
+            or UnauthorizedAccessException or SecurityException)
+        {
+            Message.Text = error is IOException ? $"Автоподключение пропущено. {error.Message}"
+                : "Не удалось проверить сеть. Автоподключение пропущено.";
+        }
+        // Do not take over later when another VPN briefly drops its interface.
+        retryAt = startupRetryUntil = null;
+        recoveryServer = null;
+        return false;
+    }
+
     private async Task CheckRecoveryAsync()
     {
         if (closing || busy || checkingRecovery)
@@ -273,7 +301,7 @@ public partial class MainWindow
             if (SelectedServer is null && cabinetSession is not null)
                 await RunCabinetAsync(() => SyncCabinetAsync());
             if (SelectedServer is not null)
-                await RunAsync(ConnectSelectedAsync);
+                await RunAsync(ConnectAutomaticallyAsync);
             return;
         }
         if (!clientSettings.AutoRecover && !clientSettings.DeveloperMode)
@@ -288,7 +316,7 @@ public partial class MainWindow
             }
             NodesList.SelectedItem = target;
             retryAt = DateTimeOffset.UtcNow.AddSeconds(Math.Min(60, 5 * ++attempts));
-            await RunAsync(ConnectSelectedAsync);
+            await RunAsync(ConnectAutomaticallyAsync);
             return;
         }
 
@@ -325,29 +353,35 @@ public partial class MainWindow
 
         if (session != core || activeServer != server || closing || busy)
             return;
+        ApplyConnectionHealth(delay, tunRouteMissing);
+    }
+
+    private void ApplyConnectionHealth(int? delay, bool tunRouteMissing)
+    {
         runtimeLatency = delay;
         UpdateDashboardClock(activeServer);
         if (delay.HasValue)
         {
+            if (failedHealthChecks >= 2)
+                Message.Text = "Проверка связи снова проходит. VPN продолжает работать.";
             failedHealthChecks = 0;
             return;
         }
         if (!clientSettings.AutoRecover)
             return;
-        if (++failedHealthChecks < 2)
+        // A probe timeout or a route snapshot is not evidence that the core exited.
+        // Keep the live session and its guard; only confirmed host termination may schedule recovery.
+        failedHealthChecks = Math.Min(2, failedHealthChecks + 1);
+        if (failedHealthChecks < 2)
         {
             var due = DateTimeOffset.UtcNow.AddSeconds(5);
             if (nextHealthCheck > due)
                 nextHealthCheck = due;
             return;
         }
-        await RunAsync(async () =>
-        {
-            ScheduleRecovery();
-            await StopAsync(preserveKillSwitch: true);
-            NotifyTray(tunRouteMissing ? "Маршрут TUN потерян. Linkway попробует переподключиться."
-                : "Соединение потеряно. Linkway попробует переподключиться.");
-        });
+        Message.Text = tunRouteMissing
+            ? "Проверка не подтвердила маршрут TUN. Текущий VPN-сеанс сохранён."
+            : "Проверка связи не получила ответ. Текущий VPN-сеанс сохранён.";
     }
 
     [DllImport("user32.dll")]

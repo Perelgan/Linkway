@@ -485,7 +485,7 @@ public partial class MainWindow : Window
 
     private Task ConnectSelectedAsync() => ConnectServerAsync(SelectedServer);
 
-    private async Task ConnectServerAsync(ServerChoice? server)
+    private async Task ConnectServerAsync(ServerChoice? server, bool automatic = false)
     {
         if (runtimeUpdateGuard is not null)
             throw new IOException("Сеть заблокирована после ошибки обновления. Сначала нажмите кнопку восстановления сети.");
@@ -505,7 +505,7 @@ public partial class MainWindow : Window
                 throw new IOException("В папке Libraries отсутствует wintun.dll.");
         }
 
-        var configuration = SessionConfiguration(server, routing.Active);
+        var configuration = SessionConfiguration(server, routing.Active) with { AutomaticStart = automatic };
         if (configuration.Core != CoreKind.Mihomo)
         {
             var plan = UnifiedRoutingPlan.Build(1, 2, "", server.Source, server.Node.Name, profiles,

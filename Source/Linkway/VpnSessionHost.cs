@@ -73,6 +73,13 @@ internal sealed class VpnSessionHost(string pipeName, string runtimeDirectory, A
                 {
                     if (!CoreRunning && (core is not null || proxyApplied))
                         await StopAsync(preserveGuard: true);
+                    if (CoreRunning && connection?.Tun == true && guard is not null)
+                    {
+                        // Reloading a configuration can recreate TUN with a different interface LUID.
+                        // Refresh WFP permissions even when the core process has not exited.
+                        try { guard.AllowTunAdapter(); }
+                        catch (IOException) { /* Keep the last committed interface filter and retry next tick. */ }
+                    }
                     ReleaseExpiredGuard(DateTimeOffset.UtcNow);
                     if (core is null && guard is null && DateTimeOffset.UtcNow - idleSince > TimeSpan.FromSeconds(12))
                         lifetime.Cancel();
@@ -147,8 +154,14 @@ internal sealed class VpnSessionHost(string pipeName, string runtimeDirectory, A
                 {
                     if (core is not null || proxyApplied)
                         await StopAsync(preserveGuard: true);
-                    if (config.Tun)
-                        (checkTun ?? TunSafety.EnsureAvailable)();
+                    void CheckNetwork()
+                    {
+                        if (config.Tun || config.AutomaticStart)
+                            (checkTun ?? TunSafety.EnsureAvailable)();
+                        if (config.AutomaticStart && WindowsProxy.HasConfiguredProxy())
+                            throw new IOException("Автоподключение пропущено. В Windows уже настроен прокси.");
+                    }
+                    CheckNetwork();
                     if (guard is not null && !config.Tun)
                         throw new IOException("Снимите блокировку Kill Switch перед подключением через прокси.");
                     // A retry must not reuse permissions for an executable from the previous core.
@@ -179,6 +192,7 @@ internal sealed class VpnSessionHost(string pipeName, string runtimeDirectory, A
                             guard?.AllowTunAdapter();
                         else
                         {
+                            CheckNetwork();
                             proxyApplied = true;
                             enableProxy(alternate.Port);
                         }
@@ -199,6 +213,8 @@ internal sealed class VpnSessionHost(string pipeName, string runtimeDirectory, A
                     string version = await candidate.ReadVersionAsync(token);
                     if (config.Tun)
                     {
+                        // Mihomo startup can take seconds. Another VPN may have connected meanwhile.
+                        CheckNetwork();
                         if (config.Guard)
                         {
                             stage = "включение Kill Switch";
@@ -213,6 +229,7 @@ internal sealed class VpnSessionHost(string pipeName, string runtimeDirectory, A
                     else
                     {
                         stage = "включение системного прокси";
+                        CheckNetwork();
                         proxyApplied = true;
                         enableProxy(candidate.Port);
                     }
@@ -245,6 +262,8 @@ internal sealed class VpnSessionHost(string pipeName, string runtimeDirectory, A
             }
             catch
             {
+                if (connection?.Tun == true)
+                    guard?.AllowTunAdapter();
                 guard?.SetLanAccess(previousLan);
                 throw;
             }

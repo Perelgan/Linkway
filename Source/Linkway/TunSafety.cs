@@ -11,6 +11,10 @@ internal static class TunSafety
 
     internal static bool IsVpnTunnel(string name, string description, NetworkInterfaceType type) =>
         type == NetworkInterfaceType.Ppp ||
+        // Mihomo uses IF_TYPE_PROP_VIRTUAL (53), also used by unrelated virtual NICs.
+        description.StartsWith("Meta Tunnel", StringComparison.OrdinalIgnoreCase) ||
+        description.StartsWith("Mihomo Tunnel", StringComparison.OrdinalIgnoreCase) ||
+        ((int)type == 53 && name.Equals("Mihomo", StringComparison.OrdinalIgnoreCase)) ||
         (type == NetworkInterfaceType.Tunnel &&
          !description.Contains("Teredo", StringComparison.OrdinalIgnoreCase) &&
          !description.Contains("isatap", StringComparison.OrdinalIgnoreCase) &&

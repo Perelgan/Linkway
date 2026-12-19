@@ -90,6 +90,12 @@ if (args.Length == 4 && args[0] == "--large-rule-sets")
     return;
 }
 
+if (args.Contains("--health-check-safety", StringComparer.Ordinal))
+{
+    await HealthCheckSafetyChecks.RunAsync();
+    return;
+}
+
 if (args.Contains("--network-safety", StringComparer.Ordinal))
 {
     await NetworkSafetyChecks.RunAsync();

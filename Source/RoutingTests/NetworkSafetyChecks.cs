@@ -10,6 +10,12 @@ internal static class NetworkSafetyChecks
     public static async Task RunAsync()
     {
         await TunControlChecks.RunAsync();
+        Require(TunSafety.IsVpnTunnel("Mihomo", "Meta Tunnel", (NetworkInterfaceType)53), "Koala Meta Tunnel");
+        Require(TunSafety.IsVpnTunnel("custom", "Meta Tunnel #2", (NetworkInterfaceType)53), "renamed Meta tunnel");
+        Require(!TunSafety.IsVpnTunnel("virtual", "Virtual NIC", (NetworkInterfaceType)53), "unrelated virtual NIC");
+        Require(WindowsProxy.IsConfigured(3, "127.0.0.1:7890", ""), "active local proxy");
+        Require(WindowsProxy.IsConfigured(5, "", "http://localhost/proxy.pac"), "active PAC");
+        Require(!WindowsProxy.IsConfigured(1, "127.0.0.1:7890", "old.pac"), "disabled proxy");
         Require(TunSafety.IsVpnTunnel("Meta", "Wintun Userspace Tunnel", NetworkInterfaceType.Ethernet), "Koala Wintun detection");
         Require(TunSafety.IsVpnTunnel("happ-xray", "Happ Tunnel", NetworkInterfaceType.Ethernet), "Happ Xray detection");
         Require(TunSafety.IsVpnTunnel("happ-tun", "sing-tun Tunnel", NetworkInterfaceType.Ethernet), "Happ sing-box detection");
@@ -79,6 +85,10 @@ internal static class NetworkSafetyChecks
 
             await Start(expectSuccess: true);
             Require(!guards[^1].LanAllowed, "LAN disabled policy reaches the guard");
+            int allowed = guards[^1].AllowCount;
+            for (int attempt = 0; attempt < 30 && guards[^1].AllowCount == allowed; attempt++)
+                await Task.Delay(100, token);
+            Require(guards[^1].AllowCount > allowed, "healthy VPN refreshes TUN interface permissions after adapter recreation");
             host.ReleaseExpiredGuard(DateTimeOffset.UtcNow.AddHours(1));
             Require((await Status()).Guard && !guards[^1].Disposed, "healthy VPN retains protection");
             cores[^1].Exited = true;
@@ -157,7 +167,8 @@ internal static class NetworkSafetyChecks
         public bool LanAllowed;
         public void SetLanAccess(bool enabled) => LanAllowed = enabled;
         public bool Disposed, FailAllow;
-        public void AllowTunAdapter() { if (FailAllow) throw new IOException("Injected permission failure"); }
+        public int AllowCount;
+        public void AllowTunAdapter() { AllowCount++; if (FailAllow) throw new IOException("Injected permission failure"); }
         public void BlockTunAdapter() { }
         public IDisposable AllowServerProbe(string executable) => new FakeGuard();
         public void Dispose() => Disposed = true;

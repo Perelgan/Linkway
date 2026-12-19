@@ -34,6 +34,16 @@ internal static class WindowsProxy
             throw new IOException("Windows не приняла настройки системного прокси.");
     }
 
+    internal static bool HasConfiguredProxy()
+    {
+        var current = Read();
+        return IsConfigured(current.Flags, current.Server, current.AutoConfig);
+    }
+
+    internal static bool IsConfigured(int flags, string server, string script) =>
+        ((flags & 2) != 0 && !string.IsNullOrWhiteSpace(server)) ||
+        ((flags & 4) != 0 && !string.IsNullOrWhiteSpace(script));
+
     public static bool UsesLinkway(int port)
     {
         var current = Read();

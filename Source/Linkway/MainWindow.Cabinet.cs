@@ -33,7 +33,7 @@ public partial class MainWindow
             nextStartupAttempt = DateTimeOffset.UtcNow.AddSeconds(15);
         }
         if ((clientSettings.AutoConnect || windowsStartup) && session is null && SelectedServer is not null)
-            await RunAsync(ConnectSelectedAsync);
+            await RunAsync(ConnectAutomaticallyAsync);
     }
 
     private void UpdateCabinetControls(bool idle, bool connected)
